@@ -10,9 +10,9 @@ Projet M2 Informatique (Sujet 3) : analyse de données financières avec Hadoop 
 - [US Stock Market History Data CSV (1,6 GB, CC0) — Kaggle](https://www.kaggle.com/datasets/ericstanley/us-stock-market-history-data-csv)
 - [Yahoo Finance via yfinance](https://github.com/ranaroussi/yfinance) (données récentes, usage recherche/éducation)
 - [Alpha Vantage](https://www.alphavantage.co/documentation/) (clé gratuite : 25 req/jour)
-- Quandl
-- Stock Twists
-- Reddit
+- [Quandl → Nasdaq Data Link](https://data.nasdaq.com/) (datasets gratuits dont FRED : taux de change, indices, macro)
+- [StockTwits](https://api.stocktwits.com/docs) (API publique, flux par symbole — dimension sentiment)
+- [Reddit API (PRAW)](https://praw.readthedocs.io/) (subreddits finance — dimension sentiment)
 
 ## Contenu
 
