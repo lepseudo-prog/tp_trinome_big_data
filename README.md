@@ -78,6 +78,19 @@ Les dates racontent déjà le sujet : krach de la bulle Internet (2000), faillit
 5. **⚠️ Ne pas mélanger les "vintages" d'ajustement** — l'`Adjusted Close` dépend de la date de téléchargement : celui du corpus est ajusté à sa date de construction (2022), celui du complément à 2026. Pour AAPL 2022-12-09 : 142.16 (corpus) vs 139.67 (complément). Un même calcul de rendement doit n'utiliser qu'une seule source par ticker.
 6. **Biais de survie à signaler dans le rapport** — le dataset prend les constituents *actuels* du NASDAQ-100 et remonte leur historique : les entreprises disparues (ex. Sun Microsystems) sont absentes, ce qui flatte mécaniquement les performances longues. À mentionner honnêtement dans les limites de l'analyse.
 
+### Datasets additionnels identifiés (recherche 09/11/2026)
+
+| Rôle | Source | Volume | Notes |
+|---|---|---|---|
+| Événementiel | [US prices + earnings/dividends/splits — Kaggle tsaustin](https://www.kaggle.com/datasets/tsaustin/us-historical-stock-prices-with-earnings-data) | 2,1 GB | 7786 tickers 1998→2021 ; jointure prix × earnings (event study) |
+| Taux de change (cité au sujet) | [Dukascopy tick/m1 — dukascopy-node](https://www.dukascopy-node.app/) | 3–5 GB possible | Forex 348 paires ; CLI avec cache+retries ; rate-limit par IP |
+| Indices longue durée | [Stooq bulk](https://stooq.com/db/h/) | ~1 GB | Zip officiel US (~333 MB) + indices + FX ; CSV direct sans clé |
+| Fondamentaux | [SEC EDGAR companyfacts.zip](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | variable | XBRL de toutes les sociétés US, sans clé |
+| Bonus sentiment | [Reddit WallStreetBets Comments (CC0)](https://www.kaggle.com/datasets/mattpodolak/reddit-wallstreetbets-comments) | **11,9 GB** | ~10 M commentaires, idéal pour évaluer les jobs MapReduce |
+| (Si besoin de volume extrême) | [Binance public data](https://github.com/binance/binance-public-data) | 10+ GB facile | Klines 1s→1mo, HTTP direct sans clé ; timestamps µs depuis 2025 |
+
+Techniques de collecte : CLI Kaggle, wget direct (Stooq/Binance), `dukascopy-node --cache --retries`, clé Alpha Vantage éducation (illimitée, gratuite), `companyfacts.zip` SEC.
+
 ## Contenu
 
 - `Sujet 3 - Analyse de Données Financières avec Hadoop MapReduce.pdf` — énoncé du projet
