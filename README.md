@@ -17,3 +17,5 @@ Projet M2 Informatique (Sujet 3) : analyse de données financières avec Hadoop 
 ## Contenu
 
 - `Sujet 3 - Analyse de Données Financières avec Hadoop MapReduce.pdf` — énoncé du projet
+
+lien du dataset : https://www.kaggle.com/datasets/tsaustin/us-historical-stock-prices-with-earnings-data
