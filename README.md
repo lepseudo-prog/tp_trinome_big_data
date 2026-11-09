@@ -57,6 +57,27 @@ En résumé : `Open`, `High`, `Low`, `Close` racontent la journée ; `Volume` di
 - **rendements et Sharpe à calculer sur `Adjusted Close`** (close brut ≠ ajusté sur l'historique : dividendes/splits)
 - traiter doublons et jours manquants (fermeture bourse) exigés par le sujet
 
+**Extrait du complément d'analyse** (NASDAQ-100 2000–2026, format `Ticker,Date,Open,High,Low,Close,Adj Close,Volume` — mêmes données que le dataset Kaggle, source Yahoo Finance) — AAPL à 5 dates clés :
+
+| Ticker | Date | Open | High | Low | Close | Adj Close | Volume |
+|---|---|---|---|---|---|---|---|
+| AAPL | 2000-01-03 | 0.94 | 1.00 | 0.91 | 1.00 | 0.84 | 535 796 800 |
+| AAPL | 2008-09-15 | 5.07 | 5.27 | 5.01 | 5.01 | 4.20 | 920 634 400 |
+| AAPL | 2020-03-16 | 60.49 | 64.77 | 60.00 | 60.55 | 58.42 | 322 423 600 |
+| AAPL | 2022-12-09 | 142.34 | 145.57 | 140.90 | 142.16 | 139.67 | 76 097 000 |
+| AAPL | 2026-11-06 | 338.73 | 345.79 | 338.30 | 342.37 | 342.37 | 44 676 300 |
+
+Les dates racontent déjà le sujet : krach de la bulle Internet (2000), faillite de Lehman Brothers (2008), krach COVID (2020), et le bull market IA récent. À noter : le corpus principal s'arrête fin 2022 — ce complément apporte donc les **années 2023–2026** et des prix ajustés recalculés.
+
+**À quoi sert ce complément / comment le lier au corpus principal** :
+
+1. **Étendre les séries jusqu'en 2026** — le corpus principal s'arrête fin 2022 ; le complément couvre 2000–2026. Union par `(Ticker, Date)` pour disposer d'un historique continu de 26 ans (dotcom → IA), idéal pour l'*analyse de tendances et d'événements*.
+2. **Univers d'analyse cohérent** — les 100 constituents actuels du NASDAQ-100 : parfait pour comparer tickers entre eux (volatilité, Sharpe, portefeuilles) sans mélanger des profils d'entreprises hétéroclites.
+3. **Jointure MapReduce sur `(Ticker, Date)`** — le complément est petit (~28 MB, 1 fichier) vs corpus massif (~9 GB, 4194 fichiers) : jointure *map-side* (réplication du petit fichier via DistributedCache) ou *reduce-side join* classique — deux stratégies à démontrer dans le rapport.
+4. **Contrôle qualité croisé** — sur les dates communes, les valeurs doivent coïncider : ex. AAPL 2022-12-09 → `Close` identique (142.16) dans les deux sources, mais `Volume` légèrement différent (76 069 500 vs 76 097 000). À utiliser comme test d'intégrité du prétraitement, et à choisir une source de vérité en cas d'écart.
+5. **⚠️ Ne pas mélanger les "vintages" d'ajustement** — l'`Adjusted Close` dépend de la date de téléchargement : celui du corpus est ajusté à sa date de construction (2022), celui du complément à 2026. Pour AAPL 2022-12-09 : 142.16 (corpus) vs 139.67 (complément). Un même calcul de rendement doit n'utiliser qu'une seule source par ticker.
+6. **Biais de survie à signaler dans le rapport** — le dataset prend les constituents *actuels* du NASDAQ-100 et remonte leur historique : les entreprises disparues (ex. Sun Microsystems) sont absentes, ce qui flatte mécaniquement les performances longues. À mentionner honnêtement dans les limites de l'analyse.
+
 ## Contenu
 
 - `Sujet 3 - Analyse de Données Financières avec Hadoop MapReduce.pdf` — énoncé du projet
