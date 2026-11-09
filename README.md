@@ -19,7 +19,7 @@ Projet M2 Informatique (Sujet 3) : analyse de données financières avec Hadoop 
 
 ## Format des données (corpus principal)
 
-Le corpus (`stock_market_data/`, ~9,6 GB, doublé csv/json) contient **4194 tickers** répartis en 4 dossiers : `nasdaq` (1564), `nyse` (1145), `sp500` (409), `forbes2000` (1076). Chaque ticker = 1 CSV d'historique quotidien, jusqu'à 40+ ans (ex: AAPL de 1980 à 2022).
+Le corpus (`stock_market_data/`) contient **4194 tickers** répartis en 4 dossiers : `nasdaq` (1564), `nyse` (1145), `sp500` (409), `forbes2000` (1076). Chaque ticker = 1 CSV d'historique quotidien, jusqu'à 40+ ans (ex: AAPL de 1980 à 2022). Volume : **≈ 2,3 GB de CSV** (le dossier local contient aussi un doublon JSON de ~7,4 GB, ignoré par le projet).
 
 7 colonnes : `Date,Low,Open,Volume,High,Close,Adjusted Close`
 
