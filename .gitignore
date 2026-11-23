@@ -1,2 +1,5 @@
-# Corpus de données volumineux : téléchargé localement, jamais dans git
+# Données d'exemple : régénérables via scripts/fetch_sample_data.py, jamais dans git
+sample_data/
+
+# Ancien corpus finance (Sujet 3 abandonné), reste en local
 stock_market_data/
