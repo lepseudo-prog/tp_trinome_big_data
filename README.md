@@ -9,7 +9,7 @@ Projet M2 Informatique (Sujet 3) : analyse de données financières avec Hadoop 
 ### Décisions
 - **Corpus principal** : [Stock Market Data (NASDAQ, NYSE, S&P500) — Kaggle](https://www.kaggle.com/datasets/paultimothymooney/stock-market-data) (~4194 CSV, 1 par ticker) → à charger sur HDFS
 - **Complément analyse** : [NASDAQ-100 Daily 2000–2026 — Kaggle](https://www.kaggle.com/datasets/jacksaleeby/nasdaq100-historical-data-2000-2026-upvote/data) (prix ajustés, 26 ans : dotcom, 2008, COVID)
-- **Taux sans risque (Sharpe)** : FRED 13-week T-bill via [Nasdaq Data Link](https://data.nasdaq.com/) (gratuit)
+- **Taux sans risque (Sharpe)** : FRED 13-week T-bill (`DGS3MO`) — **CSV direct sans clé** : `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS3MO` (✅ vérifié 23/11/2026 : historique complet 1981→2026, 187 KB) ; Nasdaq Data Link en secours
 - **Bonus si temps** : sentiment via le dump [Reddit WallStreetBets (Kaggle, CC0)](https://www.kaggle.com/datasets/mattpodolak/reddit-wallstreetbets-comments) ; collecte live [StockTwits](https://api.stocktwits.com/docs) / [Reddit API (PRAW)](https://praw.readthedocs.io/) en secours
 
 ### Autres sources explorées
@@ -93,6 +93,47 @@ Les dates racontent déjà le sujet : krach de la bulle Internet (2000), faillit
 | (Si besoin de volume extrême) | [Binance public data](https://github.com/binance/binance-public-data) | 10+ GB facile | Klines 1s→1mo, HTTP direct sans clé ; timestamps µs depuis 2025 |
 
 Techniques de collecte : CLI Kaggle, wget direct (Stooq/Binance), `dukascopy-node --cache --retries`, clé Alpha Vantage éducation (illimitée, sur demande), `companyfacts.zip` SEC.
+
+### Statut vérifié des sources (tests du 23/11/2026)
+
+| Source | Test réel | Verdict |
+|---|---|---|
+| Kaggle (corpus + compléments) | Corpus 2,3 GB déjà téléchargé en local | ✅ **adopté** |
+| Yahoo Finance URL directe (`query1.finance.yahoo.com/v7/...`) | HTTP 401 « User is not logged in » (cookie/crumb obligatoire) | ❌ brut — ne pas compter dessus |
+| `yfinance` (bibliothèque Python) | ✅ testé : venv + download AAPL 2024→2026 = 725 lignes propres | ✅ pour les années 2023–2026 du complément |
+| FRED `fredgraph.csv?id=DGS3MO` | ✅ HTTP 200 sans clé, T-bill 1981→2026 | ✅ **taux sans risque adopté** |
+| Alpha Vantage | Quota gratuit = **25 req/jour** (doc nov. 2026) | ⚠️ OK pour quelques tickers, pas pour du volume |
+| Stooq download direct | Anti-bot JS sur l'URL CSV | ⚠️ passer par le bulk zip officiel (`stooq.com/db/h/`) |
+| StockTwits API | HTTP 200, mais flux **temps réel uniquement** | ⚠️ pas d'historique en masse |
+| Reddit JSON public | HTTP 403 sans OAuth | ❌ PRAW+OAuth seulement (bonus WSB) |
+| Quandl | Absorbé par Nasdaq Data Link (payant) | ❌ n'existe plus en gratuit |
+
+## Infrastructure : cluster sur 3 machines hors réseau
+
+Les 3 machines du trinôme ne partagent pas de LAN. Pas d'IP publiques (ports Hadoop **non authentifiés** : 9870/8020/9866/8088… + NAT/port-forwarding impossible en résidence). Deux environnements complémentaires :
+
+1. **Cluster Docker mono-machine** (référence pour les benchmarks) — `docker-compose` : 1 NameNode/ResourceManager + 2 DataNodes/NodeManagers, CPU/RAM limités par conteneur (`cpus:`, `mem_limit:`). Environnement **homogène et reproductible** → chiffres défendables pour la section *Évaluation des performances*.
+2. **Cluster physique 3 machines via Tailscale** (démo réelle multi-site) — VPN overlay gratuit (3 users / 100 devices) :
+   - installer Tailscale sur les 3 machines → IP `100.x.y.z` fixes ;
+   - `/etc/hosts` : `master`, `worker1`, `worker2` ;
+   - `hdfs-site.xml` : `dfs.datanode.use.datanode.hostname=true` + `dfs.client.use.datanode.hostname=true` ; **réplication 2** (le WAN triple le coût de chaque réplication) ;
+   - SSH sans mot de passe (`ssh-copy-id`) pour `start-dfs.sh` ; ports Hadoop autorisés sur l'interface `tailscale0` ;
+   - ⚠️ **désactiver la mise en veille** des laptops pendant les runs (un nœud endormi = DataNode mort) ; le master hébergeant le NameNode doit rester allumé.
+
+## Plan de travail à 3 (23/11 → 05/12/2026)
+
+Le travail est séquentiel si on ne cadre pas le début — donc :
+
+**Phase 0 — Jour 1 (2–3 h ensemble, obligatoire)** : verrouiller (1) l'environnement Docker commun, (2) un mini-échantillon versionné (~20 tickers + extrait NASDAQ-100), (3) le **contrat du CSV nettoyé** (dates ISO `AAAA-MM-JJ`, colonnes arrondies, `Adjusted Close` de référence) et (4) le schéma clé/valeur des sorties de jobs. Après ça, personne n'attend personne.
+
+**Phase 1 — Jours 2 à 7 (parallèle réel)**
+- **P1 — Infra & Ingestion** : cluster Docker + Tailscale ; upload HDFS du corpus 2,3 GB + complément NASDAQ-100 ; job MapReduce de prétraitement (dates JJ-MM-AAAA→ISO, arrondis, doublons, jours de fermeture) avec **Counters** Hadoop pour chiffrer chaque filtre.
+- **P2 — Tendances** (sur le mini-échantillon, sans dépendre de P1) : rendements quotidiens par ticker, moyennes mobiles, repères d'événements (dotcom 2000, Lehman 2008, COVID 2020), drawdowns ; premiers graphiques.
+- **P3 — Performance & Benchmarks** (indépendant) : Sharpe par ticker sur l'univers NASDAQ-100 (taux sans risque FRED `DGS3MO`), volatilité annuelle, comparaison de portefeuilles ; harnais de benchmarks (500 Mo → 2,3 GB, avec/sans Combiner, 1/2/4 reducers) ; squelette du rapport.
+
+**Phase 2 — Jours 8 à 10 (intégration, seule partie séquentielle)** : run complet sur les 2,3 GB ; jointure map-side (DistributedCache) avec le complément NASDAQ-100 ; campagne de benchmarks officielle → courbes temps/volume, Combiner, reducers.
+
+**Phase 3 — Jours 11 à 12** : chacun rédige sa section du rapport (P1 : architecture + prétraitement + perfs ; P2 : tendances ; P3 : performance/portefeuilles + benchmarks), relecture croisée, push du code + rapport.
 
 ## Contenu
 
