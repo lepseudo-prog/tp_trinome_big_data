@@ -41,3 +41,7 @@ venv/
 # IDE
 .idea/
 .vscode/
+
+# Maven
+/target/
+/dependency-reduced-pom.xml
