@@ -198,6 +198,31 @@ Sortie : CSV des résultats sur stdout + déposé dans `HDFS:/epa/bench/resultat
 - le premier job d'une session paie l'échauffement JVM/caches HDFS : l'écarter ou relancer la campagne ;
 - la campagne officielle (matrice complète) se fera en J8–J10 sur la **machine de référence** avec ce même script.
 
+**Résultats de la campagne de validation (14 exécutions, 05/12/2026)** — 0 échec, compteurs identiques dans les 14 exécutions (déterminisme) :
+
+| Échelon | Réduc. | Combiner | Durée (s) | CPU (s) | YARN MB-s | YARN vcore-s | Pic mem. reduce (Go) |
+|---|---|---|---|---|---|---|---|
+| v200 (0,19 Go) | 1 | off | 27 | 17,2 | 72 323 | 41 | 0,38 |
+| v200 | 1 | on | 27 | 16,9 | 71 741 | 40 | 0,34 |
+| v200 | 2 | off | 28 | 18,9 | 85 022 | 45 | 0,35 |
+| v200 | 2 | on | 28 | 18,7 | 81 826 | 44 | 0,29 |
+| v200 | 4 | off | 33 | 22,0 | 105 967 | 55 | 0,28 |
+| v200 | 4 | on | 35 | 22,4 | 109 413 | 59 | 0,27 |
+| v1g (1,08 Go) | 1 | off | 76 | 104,0 | 266 104 | 166 | 1,09 |
+| v1g | 1 | on | 72 | 102,8 | 249 805 | 157 | 0,91 |
+| v1g | 2 | off | 80 | 96,8 | 275 776 | 169 | 0,85 |
+| v1g | 2 | on | 80 | 109,7 | 278 109 | 170 | 0,72 |
+| v1g | 4 | off | 84 | 102,7 | 292 405 | 174 | 0,66 |
+| v1g | 4 | on | 86 | 114,0 | 303 201 | 181 | 0,55 |
+| v4g (4,25 Go) | 1 | off | 211 | 322,0 | 788 221 | 495 | 1,54 |
+| v4g | 1 | on | 195 | 318,8 | 717 240 | 462 | 1,30 |
+
+**Effet du Combiner mesuré sur le shuffle (v1g, 1 reducer)** : enregistrements pré-shuffle 2 997 162 → 2 323 252 (−22 %) ; octets de shuffle 343,1 Mo → 266,9 Mo (−22 %).
+
+**Premières lectures** (à approfondir en J8–J10 sur la machine de référence) :
+- **Reducers** : sur un pseudo-cluster mono-nœud, 1 reducer est le plus rapide (27 s vs 33-35 s sur v200 ; 76 s vs 84-86 s sur v1g) — les reducers supplémentaires n'apportent pas de parallélisme réel ici et ajoutent du tri/shuffle ; c'est sur un cluster multi-conteneurs/multi-nœuds que la variable deviendra parlante.
+- **Combiner** : gain de durée modeste (−5 à −8 %) mais réduction nette des ressources : −22 % de shuffle, −6 à −9 % de MB-seconds YARN, −15 à −17 % de pic mémoire reduce — logique : la sélectivité de la clé composite est déjà forte (2 à 3 valeurs par clé en moyenne), le Combiner fusionne surtout les doublons « standards » localement.
+
 ### 9. Prochaines étapes — J8–J10
 
 - [ ] Campagne de benchmarks officielle (matrice complète 18 exécutions) sur la machine de référence.
