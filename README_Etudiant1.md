@@ -12,7 +12,7 @@ Outils:
 - Docker
 - JDK Java
 - Maven -> build via conteneur `maven:3.9-eclipse-temurin-17
-- Python 3.13.3 | ✅ |
+- Python 3.13.3
 
 ### 2. Infrastructure Hadoop : `docker-compose.yml` + `hadoop.env`
 
