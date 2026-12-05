@@ -197,14 +197,14 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
 ### Étudiant 3 — Axe Émissions de GES & Climat (OWID + FAOSTAT) + Coordination Rapport
 *100 % indépendant sur d'autres datasets dès le Jour 2 — zéro blocage avec les Étudiants 1 et 2.*
 
-- [ ] **J2–J3 — Job MapReduce #1 : Prétraitement OWID + FAOSTAT (`GhgClimateCleanJob`)**
+- [x] **J2–J3 — Job MapReduce #1 : Prétraitement OWID + FAOSTAT (`GhgClimateCleanJob`)**
   - Nettoyer `owid_co2.csv` (filtrer entités agrégées sans `iso_code`, gérer valeurs vides, compteurs Hadoop) → `owid_clean/`.
   - Dépivoter `faostat_temperature_change.csv` (colonnes `Y1961…Y2025` → format long `fao_clean/`, ignorer flags `Y…F`).
-- [ ] **J4–J6 — Jobs MapReduce GES & Climat (Java)**
+- [x] **J4–J6 — Jobs MapReduce GES & Climat (Java)**
   - **`GhgBySourceJob`** : agréger les émissions mondiales et régionales par **source** (`coal`, `oil`, `gas`, `cement`, `flaring`, `land_use_change`) et par décennie → identifier les principales sources d'émissions.
   - **`GhgTopEmittersJob`** : Top pays émetteurs (total cumulé, annuel récent, par habitant) + évolution des gaz (`CO2`, `CH4`, `N2O`).
   - **`GhgTempCorrelationJob`** : jointure MapReduce sur `(country, year)` entre émissions GES (`owid_clean`) et anomalie de température (`fao_clean`) pour mesurer le lien GES ↔ réchauffement.
-- [ ] **J7 — Visualisations GES & Climat (`viz/ghg_plots.py`)**
+- [x] **J7 — Visualisations GES & Climat (`viz/ghg_plots.py`)**
   - Aire empilée des sources d'émissions (1960→2024), Top 10 émetteurs (total vs par habitant), courbe anomalies de température FAOSTAT vs émissions GES cumulées.
 - [ ] **J8–J10 — Squelette du rapport & Intégration**
   - Préparer la trame du rapport (LaTeX / Markdown / Word : intro, présentation des sources, mise en forme globale) et intégrer les premiers résultats GES/Climat.
