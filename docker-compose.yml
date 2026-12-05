@@ -24,6 +24,8 @@ services:
       - "9000:9000"
     volumes:
       - tp_namenode:/hadoop/dfs/name
+      # Données brutes de l'hôte montées en lecture seule : ingestion HDFS sans docker cp
+      - ./data:/mnt/data:ro
     networks:
       - tp-hadoop
 

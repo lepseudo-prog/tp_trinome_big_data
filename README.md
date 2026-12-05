@@ -145,5 +145,11 @@ tp_trinome_big_data/
 ## Contenu actuel
 
 - `Sujet 2 - Analyse de Données d'Environnement avec Hadoop MapReduce.pdf` — énoncé du projet
+- `docker-compose.yml` + `hadoop.env` — Hadoop/HDFS/YARN mono-machine (Étudiant 1, J1–J2)
+- `pom.xml` — projet Maven commun (hadoop-client provided, commons-csv, shade) (Étudiant 1)
 - `scripts/fetch_sample_data.py` — collecte des données d'exemple
-- `sample_data/` — échantillons (local uniquement, ignoré par git)
+- `scripts/fetch_full_epa.py` — collecte massive EPA multi-années × multi-polluants (Étudiant 1, J1–J2)
+- `src/main/java/bigdata/clean/EpaCleanJob.java` — job MapReduce de prétraitement EPA + Counters (Étudiant 1, J3–J5)
+- `src/main/java/bigdata/air/`, `src/main/java/bigdata/ghg/`, `viz/`, `report/` — emplacements réservés (`.gitkeep`)
+- `README_Etudiant1.md` — journal de bord Étudiant 1 (audit, procédures, résultats mesurés)
+- `sample_data/`, `data/` — données locales uniquement (ignorées par git)

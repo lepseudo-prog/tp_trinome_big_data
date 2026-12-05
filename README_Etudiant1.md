@@ -51,12 +51,14 @@ docker compose down      # arrêter (-v pour effacer aussi les données HDFS)
 Build **sans Maven installé** (option retenue ici) :
 
 ```bash
-docker run --rm -v "${PWD}:/src" -w //src maven:3.9-eclipse-temurin-17 mvn -B package
+docker run --rm -v "${PWD}:/src" -v tp_m2:/root/.m2 -w //src maven:3.9-eclipse-temurin-17 mvn -B package
 ```
+
+Le volume `tp_m2` est un cache Maven persistant : après le premier build (~2 min de téléchargements), les builds suivants prennent ~6 s.
 
 (Variante : installer Maven 3.9 localement puis `mvn package`.)
 
-**Vérification :** `mvn -B -q validate` exécuté dans le conteneur le 05/12/2026 → **POM valide** (aucune erreur). Note : `mvn package` complet échouera tant que `EpaClean.java` n'aura pas été réécrit (nom de classe ≠ nom de fichier, cf. §1) — attendu avant J3–J5.
+**Vérification :** `mvn -B validate` puis `mvn -B package` exécutés dans le conteneur le 05/12/2026 → **BUILD SUCCESS**. Le jar `target/tp-bigdata.jar` inclut commons-csv (+ ses transitives commons-io / commons-codec, cf. `mvn dependency:tree`).
 
 ### 4. Collecte massive : `scripts/fetch_full_epa.py` (nouveau)
 
@@ -105,15 +107,105 @@ docker exec tp-namenode sh -c "hdfs dfs -put /tmp/epa/*.csv /epa/raw/"
 docker exec tp-namenode hdfs dfs -ls /epa/raw
 ```
 
-### 7. Prochaines étapes — J3–J5 : `EpaCleanJob` (vrai job MapReduce)
+### 7. Étape J3–J5 — Job MapReduce #1 : `EpaCleanJob` (fait le 05/12/2026)
 
-- [ ] `Mapper` : parsing CSV commons-csv, mapping des colonnes selon `daily`/`hourly` (`Arithmetic Mean` vs `Sample Measurement`), sortie `date \t pollutant \t state \t county \t lat \t lon \t mean_val \t max_val \t aqi` (contrat TSV).
-- [ ] Détection doublons *distribuée* : clé composite `State Code | County Code | Site Num | POC | Parameter Code | Date Local` (via un second job `distinct` MapReduce, pas un HashSet).
-- [ ] Filtres : valeurs manquantes, négatives, aberrantes (AQI > 500, mean < 0, lat/lon hors US…).
-- [ ] Counters Hadoop : `TOTAL_ROWS`, `VALID_ROWS`, `DUPLICATES`, `MISSING_VALUES`, `OUTLIERS` (remplace la classe `Statistics` locale).
-- [ ] Premier run du `benchmark.sh` (J6–J7) sur ce job.
+#### 7.1 Réorganisation de l'arborescence (conforme au README principal)
 
-### 9. À signaler à l'équipe
+- **Suppression** de `src/main/java/Environnement/` (le `EpaClean.java` non compilable et non MapReduce, le `CleanCounters.java` orphelin, les `OwidClean.java`/`FoastatClean.java` vides) — récupérable dans l'historique git (commit `a01f227`).
+- **Création** : `src/main/java/bigdata/clean/EpaCleanJob.java`, dossiers `bigdata/air/` et `bigdata/ghg/` (réservés Étudiants 2 et 3, `.gitkeep`), `viz/` et `report/` (`.gitkeep`).
+- `target/` ajouté au `.gitignore`.
+
+#### 7.2 Architecture du job (`bigdata/clean/EpaCleanJob`)
+
+- **Mapper** : lecture ligne par ligne, parsing commons-csv (champs quotés), colonnes repérées **par leur nom** via l'en-tête relu au début du fichier par chaque split (robuste aux variations d'années). Validation : date ISO, champs requis, nombres, plages physiques. Émet `(clé composite → valeur préfixée)`.
+- **Déduplication distribuée** : clé `State Code | County Code | Site Num | POC | Parameter Code | Date Local`. Le Reducer garde **une** observation par clé, choisie de façon **déterministe** (indépendante de l'ordre du shuffle) :
+  1. ligne dont l'AQI est renseigné (les fichiers daily portent 2 standards par clé — ex. CO `1 HOUR` sans AQI vs `8-HR` avec AQI) ;
+  2. sinon révision la plus récente (`Date of Last Change`) ;
+  3. sinon ligne TSV lexicographiquement minimale.
+- **Combiner optionnel** (`-D epa.clean.combiner=true`) : même sélection au sein de chaque map (réduit le shuffle) ; préfixe conservé pour que le Reducer final puisse rejouer la sélection.
+- **Filtres** : valeurs manquantes (mesure principale → rejet ; AQI/max vides → ligne conservée, champ vide), négatives, aberrantes (AQI hors [0;500], coordonnées hors globe), formats invalides. Les fichiers **hourly** sont sautés (compteur dédié).
+- **Sortie** : contrat TSV `date \t pollutant \t state \t county \t lat \t lon \t mean_val \t max_val \t aqi` (pollutant = nom court : ozone/pm25/no2/co).
+- **Compteurs** (`EpaCounters`) : `TOTAL_ROWS`, `VALID_ROWS`, `DUPLICATES`, `MISSING_VALUES`, `OUTLIERS`, `INVALID_ROWS`, `SKIPPED_HOURLY_ROWS`, `UNKNOWN_POLLUTANT`.
+
+#### 7.3 Anomalies rencontrées et corrigées (matière pour le rapport)
+
+1. **PathFilter appliqué au répertoire racine** : `FileInputFormat` passe le filtre via `globStatus` sur l'entrée elle-même — un filtre « *.csv » pur rejetait le répertoire `/epa/raw` (`Input path does not exist`). Le filtre accepte désormais les répertoires.
+2. **`MRAppMaster` introuvable sous YARN** (images bde2020) : il faut `yarn.app.mapreduce.am.env` / `mapreduce.map.env` / `mapreduce.reduce.env` = `HADOOP_MAPRED_HOME=/opt/hadoop-3.2.1` dans `hadoop.env` (le `/opt/hadoop` de la doc ne correspond pas au `HADOOP_HOME` réel de l'image).
+3. **Combiner et préfixe de priorité** : première version où le Combiner réémettait la valeur « dénudée » → le Reducer réinterprétait le TSV et tronquait `date`/`pollutant` (33,5 Mo → 25,8 Mo à nombre de lignes égal). Corrigé : le Combiner réémet la valeur préfixée.
+
+#### 7.4 Résultats mesurés (YARN — daily CO 2023 + daily ozone 2023, 193 Mo)
+
+| Compteur | Valeur | Contrôle |
+|---|---|---|
+| `TOTAL_ROWS` | 549 698 | = 161 091 (CO) + 388 607 (ozone) lignes de données ✓ |
+| `VALID_ROWS` | 467 482 | lignes TSV écrites |
+| `DUPLICATES` | 80 709 | standards 1-HOUR/8-HR + révisions EPA |
+| `OUTLIERS` | 1 507 | valeurs négatives / AQI hors plage |
+| `MISSING_VALUES` | 80 554 | compté **avant** dédup, non exclusif (≈ lignes 1-HOUR sans AQI) |
+
+Bilan exact : `VALID_ROWS + DUPLICATES + OUTLIERS = 549 698` → **zéro ligne perdue**. Sortie : 33,5 Mo de TSV (`/epa/epa_clean`).
+
+**Déterminisme prouvé** : exécution sans Combiner / 1 reducer **vs** avec Combiner / 2 reducers → compteurs identiques et md5 identiques des sorties triées (`84c04c4f…`). Garantie essentielle pour les benchmarks J6–J7 (le résultat ne dépend pas de la configuration).
+
+#### 7.5 Commandes
+
+```bash
+# build (cf. §3) puis déploiement du jar dans le conteneur
+docker cp target/tp-bigdata.jar tp-namenode:/tmp/tp-bigdata.jar
+
+# run standard (HDFS -> HDFS)
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob /epa/raw /epa/epa_clean
+
+# variantes benchmark (J6-J7)
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob \
+    -D mapred.reduce.tasks=4 -D epa.clean.combiner=true /epa/raw /epa/out_r4c
+
+# test rapide sans YARN (mode local, un seul fichier)
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob \
+    -fs local -jt local /tmp/epa_test_in.csv /tmp/epa_test_out
+```
+
+Attention : `/tmp` des conteneurs est effacé à chaque `docker compose up -d` (recréation) — re-faire le `docker cp` du jar et des éventuels fichiers d'entrée ; HDFS lui est conservé (volumes).
+
+### 8. Étape J6–J7 — Harnais de benchmarks : `scripts/benchmark.sh` (fait le 05/12/2026)
+
+Bash script exécuté **dans le conteneur `tp-namenode`** (bash car Hadoop y est installé), qui balaie la matrice du sujet et collecte pour chaque exécution :
+
+- **durée** murale (s) et code retour du job ;
+- **compteurs de prétraitement** (`TOTAL_ROWS`, `VALID_ROWS`, `DUPLICATES`, `MISSING_VALUES`, `OUTLIERS`) ;
+- **octets lus/écrits**, **temps CPU total (ms)**, **pics mémoire map/reduce** (compteurs Hadoop — pas besoin de `docker stats` externe) ;
+- **agrégats YARN** de l'application (`yarn application -status` → MB-seconds, vcore-seconds).
+
+Échelons de volume (listes de fichiers HDFS de `/epa/raw`, sans aucune copie de données) :
+
+| Échelon | Contenu | Entrée |
+|---|---|---|
+| `v200` | CO 2020–2022 | ≈ 179 Mo |
+| `v1g` | CO 2018–2025 + NO2 2018–2025 + ozone 2018 | ≈ 1,05 Go |
+| `v4g` | les 32 fichiers daily 2018–2025 | ≈ 4,25 Go |
+
+```bash
+# déploiement puis lancement
+docker cp scripts/benchmark.sh tp-namenode:/tmp/benchmark.sh
+docker exec tp-namenode bash /tmp/benchmark.sh --echelons v200,v1g,v4g --reducers 1,2,4 --combiner both
+# sous-ensembles possibles : --echelons v200 --reducers 1,2 --combiner on
+```
+
+Sortie : CSV des résultats sur stdout + déposé dans `HDFS:/epa/bench/resultats_bench_<horodatage>.csv` (un fichier par campagne, horodaté). Journaux bruts conservés dans `/tmp/bench_*.log` du conteneur.
+
+**Notes de méthode** (reprises dans le rapport) :
+- exécutions **strictement séquentielles** : ne jamais lancer deux campagnes en parallèle (contamination des mesures) ;
+- le premier job d'une session paie l'échauffement JVM/caches HDFS : l'écarter ou relancer la campagne ;
+- la campagne officielle (matrice complète) se fera en J8–J10 sur la **machine de référence** avec ce même script.
+
+### 9. Prochaines étapes — J8–J10
+
+- [ ] Campagne de benchmarks officielle (matrice complète 18 exécutions) sur la machine de référence.
+- [ ] Ré-ingérer `/epa/raw` sur cette machine (procédure identique), puis produire courbes/segmentations (volume, combiner, reducers).
+- [ ] Faire tourner les JARs des Étudiants 2 et 3 via le même harnais (variable d'environnement `JAR=`).
+- [ ] Collecte des tableaux/courbes pour la section *Évaluation des performances* du rapport.
+
+### 10. À signaler à l'équipe
 
 - **Étudiant 3** : le prétraitement FAOSTAT doit dépivoter le format large (le squelette Java présent ne le fait pas) ; attention aux valeurs négatives OWID légitimes (puits de carbone).
 - **Étudiant 2** : le contrat TSV est confirmé ; les fichiers `daily` ont `Arithmetic Mean` (et non `Sample Measurement`) — impacte aussi ses tests sur l'échantillon.

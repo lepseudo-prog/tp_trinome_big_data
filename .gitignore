@@ -6,3 +6,7 @@ stock_market_data/
 
 # Données brutes collectées (fetch_full_epa.py), régénérables, jamais dans git
 data/
+
+# Sorties de build Maven
+target/
+dependency-reduced-pom.xml
