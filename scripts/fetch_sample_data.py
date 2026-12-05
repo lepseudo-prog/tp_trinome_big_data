@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fetch des données d'exemple (Sujet 2 — Environnement) pour tester les jobs MapReduce.
+"""Fetch des données d'exemple pour tester les jobs MapReduce.
 
-3 sources publiques, sans clé API (URLs vérifiées le 23/11/2026) :
+3 sources publiques, sans clé API :
   1. EPA     : ozone quotidien US 2023 -> échantillon de quelques États
   2. OWID    : émissions CO2 par pays/année (colonnes réduites)
   3. FAOSTAT : variation de température mondiale (CSV extrait tel quel)

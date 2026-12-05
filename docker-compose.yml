@@ -1,0 +1,90 @@
+# Hadoop 3 mono-machine (pseudo-cluster local) — Étudiant 1, J1-J2
+#
+#   docker compose up -d          # démarre HDFS + YARN + HistoryServer
+#   docker compose ps             # état des 5 conteneurs
+#   docker compose down           # arrête tout (-v pour effacer les données HDFS)
+#
+# Interfaces web :
+#   NameNode       http://localhost:9870
+#   DataNode       http://localhost:9864
+#   ResourceManager http://localhost:8088
+#   NodeManager    http://localhost:8042
+#   HistoryServer  http://localhost:8188
+#
+# HDFS est vu depuis l'hôte via hdfs://localhost:9000 (ou depuis les
+# conteneurs via hdfs://namenode:9000, cf. hadoop.env).
+
+services:
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: tp-namenode
+    env_file: hadoop.env
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    volumes:
+      - tp_namenode:/hadoop/dfs/name
+    networks:
+      - tp-hadoop
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: tp-datanode
+    env_file: hadoop.env
+    depends_on:
+      - namenode
+    ports:
+      - "9864:9864"
+    volumes:
+      - tp_datanode:/hadoop/dfs/data
+    networks:
+      - tp-hadoop
+
+  resourcemanager:
+    image: bde2020/hadoop-resourcemanager:2.0.0-hadoop3.2.1-java8
+    container_name: tp-resourcemanager
+    env_file: hadoop.env
+    depends_on:
+      - namenode
+      - datanode
+    ports:
+      - "8088:8088"
+    networks:
+      - tp-hadoop
+
+  nodemanager:
+    image: bde2020/hadoop-nodemanager:2.0.0-hadoop3.2.1-java8
+    container_name: tp-nodemanager
+    env_file: hadoop.env
+    depends_on:
+      - namenode
+      - datanode
+      - resourcemanager
+    ports:
+      - "8042:8042"
+    networks:
+      - tp-hadoop
+
+  historyserver:
+    image: bde2020/hadoop-historyserver:2.0.0-hadoop3.2.1-java8
+    container_name: tp-historyserver
+    env_file: hadoop.env
+    depends_on:
+      - namenode
+      - datanode
+      - resourcemanager
+    ports:
+      - "8188:8188"
+    volumes:
+      - tp_historyserver:/hadoop/yarn/timeline
+    networks:
+      - tp-hadoop
+
+networks:
+  tp-hadoop:
+    driver: bridge
+
+volumes:
+  tp_namenode:
+  tp_datanode:
+  tp_historyserver:
