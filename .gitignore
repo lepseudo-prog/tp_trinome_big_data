@@ -10,3 +10,26 @@ data/
 # Sorties de build Maven
 target/
 dependency-reduced-pom.xml
+
+# Resultats locaux Hadoop
+output/
+logs/
+
+# Cache Python
+__pycache__/
+*.pyc
+
+# Environnements virtuels
+.venv/
+venv/
+
+# Fichiers systeme macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Maven
+/target/
+/dependency-reduced-pom.xml
