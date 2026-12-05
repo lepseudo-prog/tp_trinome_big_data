@@ -5,7 +5,7 @@ Complete le `README.md` principal (contrat TSV, plan d'action, sources).
 
 ## Auteur
 
-Mathieu - Master 2 Informatique, Universite des Antilles
+Mathieu PHOULCHAND - Master 2 Informatique, Université des Antilles
 
 ## 1. Perimetre couvert (J2 a J7)
 
