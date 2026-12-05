@@ -179,17 +179,17 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
 ### Étudiant 2 — Axe Qualité de l'Air (EPA) : Jobs MapReduce & Cartographie
 *100 % autonome dès J2 sur `sample_data/epa_ozone_daily_2023_sample.csv` (en appliquant le contrat TSV).*
 
-- [ ] **J2 — Mini-script de pré-test local**
+- [x] **J2 — Mini-script de pré-test local**
   - Générer un petit `epa_clean` local depuis `sample_data/` pour ne pas attendre la fin du job de l'Étudiant 1.
-- [ ] **J3–J5 — Jobs MapReduce Qualité de l'Air (Java + `Combiner`)**
+- [x] **J3–J5 — Jobs MapReduce Qualité de l'Air (Java + `Combiner`)**
   - **`AirQualityByZoneJob`** : par `(State, County, Pollutant, Year)` → moyenne, max, nombre de jours de dépassement de seuil (ex. AQI > 100 = *Unhealthy for Sensitive Groups*, AQI > 150 = *Unhealthy*) + coordonnées moyennes `(lat, lon)`.
   - **`AirQualityTopZonesJob`** : classement Top-N des zones où la qualité de l'air est la plus préoccupante (moyenne AQI, nb de pics, tendance saisonnière mois par mois).
-- [ ] **J6–J7 — Visualisations & Cartes (`viz/air_quality_plots.py`)**
+- [x] **J6–J7 — Visualisations & Cartes (`viz/air_quality_plots.py`)**
   - **Carte géographique** (Plotly / Folium) des États et stations critiques à partir des `(lat, lon)` sortis par MapReduce.
   - Graphiques : Top 15 comtés/États les plus pollués, saisonnalité (pics d'ozone en été vs PM2.5 en hiver), évolution pluriannuelle.
 - [ ] **J8–J10 — Intégration**
   - Brancher ses JARs sur les sorties `epa_clean/` multi-années générées par l'Étudiant 1 et regénérer les cartes/graphiques finaux.
-- [ ] **J11–J12 — Rédaction (sa partie du rapport)**
+- [x] **J11–J12 — Rédaction (sa partie du rapport)**
   - Méthodologie MapReduce (schéma Map/Combine/Reduce), analyse des zones critiques, interprétation des cartes et graphiques.
 
 ---
