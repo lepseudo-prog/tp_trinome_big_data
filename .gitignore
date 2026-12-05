@@ -1,12 +1,43 @@
-# Données d'exemple : régénérables via scripts/fetch_sample_data.py, jamais dans git
+## Données d'exemple : régénérables via scripts/fetch_sample_data.py, jamais dans git
+#sample_data/
+
+## Ancien corpus finance (Sujet 3 abandonné), reste en local
+#stock_market_data/
+
+## Données brutes collectées (fetch_full_epa.py), régénérables, jamais dans git
+#data/
+
+## Sorties de build Maven
+#target/
+#dependency-reduced-pom.xml
+# Donnees d'exemple
 sample_data/
 
-# Ancien corpus finance (Sujet 3 abandonné), reste en local
+# Ancien corpus finance
 stock_market_data/
 
-# Données brutes collectées (fetch_full_epa.py), régénérables, jamais dans git
+# Donnees collectees
 data/
 
-# Sorties de build Maven
+# Compilation Maven
 target/
 dependency-reduced-pom.xml
+
+# Resultats locaux Hadoop
+output/
+logs/
+
+# Cache Python
+__pycache__/
+*.pyc
+
+# Environnements virtuels
+.venv/
+venv/
+
+# Fichiers systeme macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
