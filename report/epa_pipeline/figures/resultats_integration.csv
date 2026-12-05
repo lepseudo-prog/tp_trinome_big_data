@@ -1,0 +1,5 @@
+job,entree,sortie,duree_s,code_retour,octets_sortie
+zone,/epa/epa_clean_full,/epa/air/zone,35,1273425,0
+daily,/epa/epa_clean_full,/epa/air/daily,68,412168503,0
+top,/epa/air/zone,/epa/air/top,22,104978,0
+temporal,/epa/air/daily,/epa/air/temporal,49,16909552,0

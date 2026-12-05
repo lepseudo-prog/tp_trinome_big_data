@@ -71,7 +71,25 @@ docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob
 docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob -D epa.clean.combiner=true /epa/raw /epa/out_comb
 ```
 
-### Étape 6 — Campagne de benchmarks
+### Étape 6 — Chaîne qualité de l'air (jobs de l'Étudiant 2)
+
+Le jar unique embarque aussi les jobs d'analyse d'Étudiant 2. Deux chaînes partent de la sortie du prétraitement :
+
+```bash
+# chaîne complète automatisée (4 jobs chronométrés + CSV de résultats déposé dans HDFS)
+docker cp scripts/air_integration.sh tp-namenode:/tmp/air_integration.sh
+docker exec -e ENTREE=/epa/epa_clean tp-namenode bash /tmp/air_integration.sh
+
+# ou job par job (deux chaînes possibles) :
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.air.AirQualityByZoneJob /epa/epa_clean /epa/air/zone
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.air.AirQualityTopZonesJob /epa/air/zone /epa/air/top -D air.top.n=15
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.air.AirQualityDailyJob /epa/epa_clean /epa/air/daily
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.air.AirQualityTemporalJob /epa/air/daily /epa/air/temporal
+```
+
+Chaînes attendues : `ByZone → TopZones` et `Daily → Temporal` (le job Temporal attend une **date** en 4ᵉ colonne, pas une année). Les visualisations correspondantes sont dans `report/air_quality/` (Étudiant 2).
+
+### Étape 7 — Campagne de benchmarks
 
 ```bash
 docker cp scripts/benchmark.sh tp-namenode:/tmp/benchmark.sh
@@ -79,7 +97,7 @@ docker exec tp-namenode bash /tmp/benchmark.sh --echelons v200,v1g,v4g --reducer
 ```
 Le harnais balaie la matrice (volume × Combiner × reducers) et sort un CSV de résultats (durée, compteurs, CPU, mémoire, agrégats YARN), déposé dans `HDFS:/epa/bench/resultats_bench_<horodatage>.csv`. Mesures de référence obtenues : `README_Etudiant1.md` §8.
 
-### Étape 7 — Arrêter / réinitialiser
+### Étape 8 — Arrêter / réinitialiser
 
 ```bash
 docker compose down        # arrête tout ; les données HDFS (volumes) sont conservées
@@ -187,7 +205,7 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
 - [x] **J6–J7 — Visualisations & Cartes (`viz/air_quality_plots.py`)**
   - **Carte géographique** (Plotly / Folium) des États et stations critiques à partir des `(lat, lon)` sortis par MapReduce.
   - Graphiques : Top 15 comtés/États les plus pollués, saisonnalité (pics d'ozone en été vs PM2.5 en hiver), évolution pluriannuelle.
-- [ ] **J8–J10 — Intégration**
+- [x] **J8–J10 — Intégration**
   - Brancher ses JARs sur les sorties `epa_clean/` multi-années générées par l'Étudiant 1 et regénérer les cartes/graphiques finaux.
 - [x] **J11–J12 — Rédaction (sa partie du rapport)**
   - Méthodologie MapReduce (schéma Map/Combine/Reduce), analyse des zones critiques, interprétation des cartes et graphiques.
@@ -197,16 +215,16 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
 ### Étudiant 3 — Axe Émissions de GES & Climat (OWID + FAOSTAT) + Coordination Rapport
 *100 % indépendant sur d'autres datasets dès le Jour 2 — zéro blocage avec les Étudiants 1 et 2.*
 
-- [ ] **J2–J3 — Job MapReduce #1 : Prétraitement OWID + FAOSTAT (`GhgClimateCleanJob`)**
+- [x] **J2–J3 — Job MapReduce #1 : Prétraitement OWID + FAOSTAT (`GhgClimateCleanJob`)**
   - Nettoyer `owid_co2.csv` (filtrer entités agrégées sans `iso_code`, gérer valeurs vides, compteurs Hadoop) → `owid_clean/`.
   - Dépivoter `faostat_temperature_change.csv` (colonnes `Y1961…Y2025` → format long `fao_clean/`, ignorer flags `Y…F`).
-- [ ] **J4–J6 — Jobs MapReduce GES & Climat (Java)**
+- [x] **J4–J6 — Jobs MapReduce GES & Climat (Java)**
   - **`GhgBySourceJob`** : agréger les émissions mondiales et régionales par **source** (`coal`, `oil`, `gas`, `cement`, `flaring`, `land_use_change`) et par décennie → identifier les principales sources d'émissions.
   - **`GhgTopEmittersJob`** : Top pays émetteurs (total cumulé, annuel récent, par habitant) + évolution des gaz (`CO2`, `CH4`, `N2O`).
   - **`GhgTempCorrelationJob`** : jointure MapReduce sur `(country, year)` entre émissions GES (`owid_clean`) et anomalie de température (`fao_clean`) pour mesurer le lien GES ↔ réchauffement.
-- [ ] **J7 — Visualisations GES & Climat (`viz/ghg_plots.py`)**
+- [x] **J7 — Visualisations GES & Climat (`viz/ghg_plots.py`)**
   - Aire empilée des sources d'émissions (1960→2024), Top 10 émetteurs (total vs par habitant), courbe anomalies de température FAOSTAT vs émissions GES cumulées.
-- [ ] **J8–J10 — Squelette du rapport & Intégration**
+- [x] **J8–J10 — Squelette du rapport & Intégration**
   - Préparer la trame du rapport (LaTeX / Markdown / Word : intro, présentation des sources, mise en forme globale) et intégrer les premiers résultats GES/Climat.
   - Fournir ses JARs à l'Étudiant 1 pour les benchmarks.
 - [ ] **J11–J12 — Rédaction & Livraison finale**
@@ -241,7 +259,11 @@ tp_trinome_big_data/
 - `pom.xml` — projet Maven commun (hadoop-client provided, commons-csv, shade) (Étudiant 1)
 - `scripts/fetch_sample_data.py` — collecte des données d'exemple
 - `scripts/fetch_full_epa.py` — collecte massive EPA multi-années × multi-polluants (Étudiant 1, J1–J2)
+- `scripts/benchmark.sh` — harnais de benchmarks (Étudiant 1)
+- `scripts/air_integration.sh` — chaîne d'intégration des jobs qualité de l'air (Étudiant 1, J8)
 - `src/main/java/bigdata/clean/EpaCleanJob.java` — job MapReduce de prétraitement EPA + Counters (Étudiant 1, J3–J5)
-- `src/main/java/bigdata/air/`, `src/main/java/bigdata/ghg/`, `viz/`, `report/` — emplacements réservés (`.gitkeep`)
-- `README_Etudiant1.md` — journal de bord Étudiant 1 (audit, procédures, résultats mesurés)
+- `src/main/java/bigdata/air/` — jobs d'analyse qualité de l'air (Étudiant 2)
+- `report/epa_pipeline/` — rapport Étudiant 1 + figures et CSV de benchmarks
+- `report/air_quality/` — rapport et figures d'Étudiant 2
+- `README_Etudiant1.md`, `README_Etudiant2.md` — journaux de bord par étudiant
 - `sample_data/`, `data/` — données locales uniquement (ignorées par git)

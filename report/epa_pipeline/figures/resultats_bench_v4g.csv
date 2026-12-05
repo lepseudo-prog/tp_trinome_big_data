@@ -1,0 +1,3 @@
+bench,echelon,reducers,combiner,duree_s,code_retour,TOTAL_ROWS,VALID_ROWS,DUPLICATES,MISSING_VALUES,OUTLIERS,octets_lus,octets_ecrits,cpu_ms,pic_mem_map_octets,pic_mem_reduce_octets,yarn_mb_seconds,yarn_vcore_seconds
+bench_v4g_r1_nocomb,v4g,1,off,211,0,11660256,8293256,3322752,3379089,44248,4253687453,571115775,321970,590553088,1539174400,788221,495
+bench_v4g_r1_comb,v4g,1,on,195,0,11660256,8293256,3322752,3379089,44248,4253687453,571115775,318830,501903360,1300488192,717240,462

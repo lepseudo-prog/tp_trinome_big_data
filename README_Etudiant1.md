@@ -1,10 +1,14 @@
 # Étudiant 1 — Infra, Collecte massive, Prétraitement EPA & Benchmarks
 
-Journal de bord et documentation de l'Étudiant 1. Complète le `README.md` principal (contrat TSV, plan d'action, sources).
-
+Journal de bord et documentation de cette partie. Complète le `README.md` principal (contrat TSV, plan d'action, sources).
 ---
 
-## Étape J1–J2 — Environnement & Collecte complète
+## Auteure
+
+Orlane DRAGIN
+Master 2 Informatique - Universite des Antilles
+
+## Environnement & Collecte complète
 
 ### 1. Environnement de la machine (vérifié)
 
@@ -216,6 +220,18 @@ Sortie : CSV des résultats sur stdout + déposé dans `HDFS:/epa/bench/resultat
 **Premières lectures** (à approfondir) :
 - **Reducers** : sur un pseudo-cluster mono-nœud, 1 reducer est le plus rapide (27 s vs 33-35 s sur v200 ; 76 s vs 84-86 s sur v1g) — les reducers supplémentaires n'apportent pas de parallélisme réel ici et ajoutent du tri/shuffle ; c'est sur un cluster multi-conteneurs/multi-nœuds que la variable deviendra parlante.
 - **Combiner** : gain de durée modeste (−5 à −8 %) mais réduction nette des ressources : −22 % de shuffle, −6 à −9 % de MB-seconds YARN, −15 à −17 % de pic mémoire reduce — logique : la sélectivité de la clé composite est déjà forte (2 à 3 valeurs par clé en moyenne), le Combiner fusionne surtout les doublons « standards » localement.
+
+### 9. Intégration J8 — chaîne Étudiant 2 validée sur le corpus complet
+
+- [x] `scripts/air_integration.sh` : enchaîne les 4 jobs d'Étudiant 2 sur la sortie plein volume d'`EpaCleanJob` (`/epa/epa_clean_full` — 571 Mo de TSV, 8 293 256 observations), chronomètre chaque étape et dépose les résultats dans HDFS :
+  - `AirQualityByZoneJob` : 43 s (1,27 Mo — 14 538 zones-années) → `AirQualityTopZonesJob` : 20 s (top 15 par polluant/année) ;
+  - `AirQualityDailyJob` : 72 s (412 Mo) → `AirQualityTemporalJob` : 46 s (agrégats mensuels/annuels) ;
+  - total : 181 s, 0 échec.
+- [x] Contrôle de continuité inter-pipeline : `TOTAL_ROWS` d'`AirQualityByZoneJob` = 8 293 256 = `VALID_ROWS` d'`EpaCleanJob` — handoff sans perte. Rejets en aval : 40 897 (0,49 %, lignes sans AQI) ; observations AQI > 100 : 58 524 ; AQI > 150 : 11 127 ; jours-zones agrégés : 4 550 019.
+- [x] Chaîne attendue d'Étudiant 2 (validée) : `epa_clean` → `ByZoneJob` → `TopZonesJob` (13 colonnes) ; `epa_clean` → `DailyJob` → `TemporalJob` (t[3] = date complète). `TemporalJob` branché par erreur sur la sortie de `ByZoneJob` produirait une sortie vide (année ≠ date) — piège documenté.
+- [x] Rapport Étudiant 1 rédigé : `report/epa_pipeline/rapport_etudiant1.md` + figures générées (`figures/01_echelle_volume.png`, `02_effet_combiner.png`, `03_impact_reducers.png`) et CSV de mesures bruts — régénération : `python report/epa_pipeline/generer_figures.py`.
+- [ ] Campagne de benchmarks officielle (matrice complète 18 exécutions) sur la machine de référence.
+- [ ] Intégration des jobs GES/climat (Étudiant 3) + figures finales (`viz/`).
 
 ---
 *Document généré le 05/12/2026 — Étudiant 1. Ce fichier suit l'avancement du périmètre E1 ; le README principal reste la référence commune (contrat TSV, sources, plan global).*
