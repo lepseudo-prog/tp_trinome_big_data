@@ -12,7 +12,7 @@ Outils:
 - Docker
 - JDK Java
 - Maven -> build via conteneur `maven:3.9-eclipse-temurin-17
-- Python 3.13.3 | ✅ |
+- Python 3.13.3
 
 ### 2. Infrastructure Hadoop : `docker-compose.yml` + `hadoop.env`
 
@@ -58,11 +58,11 @@ Le volume `tp_m2` est un cache Maven persistant : après le premier build (~2 mi
 
 (Variante : installer Maven 3.9 localement puis `mvn package`.)
 
-**Vérification :** `mvn -B validate` puis `mvn -B package` exécutés dans le conteneur le 05/12/2026 → **BUILD SUCCESS**. Le jar `target/tp-bigdata.jar` inclut commons-csv (+ ses transitives commons-io / commons-codec, cf. `mvn dependency:tree`).
+**Vérification :** `mvn -B validate` puis `mvn -B package` exécutés dans le conteneur → **BUILD SUCCESS**. Le jar `target/tp-bigdata.jar` inclut commons-csv (+ ses transitives commons-io / commons-codec, cf. `mvn dependency:tree`).
 
 ### 4. Collecte massive : `scripts/fetch_full_epa.py` (nouveau)
 
-Télécharge et décompresse les fichiers EPA AirData (`{daily|hourly}_{code}_{année}.zip`, URLs vérifiées le 05/12/2026 — toutes en HTTP 200) pour 4 polluants × N années, **100 % bibliothèque standard** (cohérent avec `fetch_sample_data.py`).
+Télécharge et décompresse les fichiers EPA AirData (`{daily|hourly}_{code}_{année}.zip`, URLs vérifiées — toutes en HTTP 200) pour 4 polluants × N années, **100 % bibliothèque standard** (cohérent avec `fetch_sample_data.py`).
 
 - Polluants : ozone `44201`, PM2.5 `88101`, NO2 `42602`, CO `42101`.
 
@@ -107,7 +107,7 @@ docker exec tp-namenode sh -c "hdfs dfs -put /tmp/epa/*.csv /epa/raw/"
 docker exec tp-namenode hdfs dfs -ls /epa/raw
 ```
 
-### 7. Étape J3–J5 — Job MapReduce #1 : `EpaCleanJob` (fait le 05/12/2026)
+### 7. Étape J3–J5 — Job MapReduce #1 : `EpaCleanJob`
 
 #### 7.1 Réorganisation de l'arborescence (conforme au README principal)
 
@@ -167,7 +167,7 @@ docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob
 
 Attention : `/tmp` des conteneurs est effacé à chaque `docker compose up -d` (recréation) — re-faire le `docker cp` du jar et des éventuels fichiers d'entrée ; HDFS lui est conservé (volumes).
 
-### 8. Étape J6–J7 — Harnais de benchmarks : `scripts/benchmark.sh` (fait le 05/12/2026)
+### 8. Étape J6–J7 — Harnais de benchmarks : `scripts/benchmark.sh`
 
 Bash script exécuté **dans le conteneur `tp-namenode`** (bash car Hadoop y est installé), qui balaie la matrice du sujet et collecte pour chaque exécution :
 
