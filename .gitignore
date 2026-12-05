@@ -1,9 +1,6 @@
 ## Données d'exemple : régénérables via scripts/fetch_sample_data.py, jamais dans git
 #sample_data/
 
-## Ancien corpus finance (Sujet 3 abandonné), reste en local
-#stock_market_data/
-
 ## Données brutes collectées (fetch_full_epa.py), régénérables, jamais dans git
 #data/
 
@@ -13,15 +10,8 @@
 # Donnees d'exemple
 sample_data/
 
-# Ancien corpus finance
-stock_market_data/
-
 # Donnees collectees
 data/
-
-# Compilation Maven
-target/
-dependency-reduced-pom.xml
 
 # Resultats locaux Hadoop
 output/
