@@ -29,9 +29,13 @@ FAO_URL = "https://bulks-faostat.fao.org/production/Environment_Temperature_chan
 # Échantillon EPA : profils géographiques contrastés (côte ouest, nord-est, sud, midwest)
 EPA_STATES = {"California", "New York", "Texas", "Florida", "Ohio", "Colorado"}
 
-# Colonnes OWID conservées pour l'analyse GES
-OWID_KEEP = ["iso_code", "country", "year", "population", "gdp",
-             "co2", "co2_per_capita", "consumption_co2", "primary_energy_consumption"]
+# Colonnes OWID conservées pour l'analyse GES (sources d'émissions + impact climat)
+OWID_KEEP = [
+    "iso_code", "country", "year", "population", "gdp",
+    "co2", "co2_per_capita", "total_ghg", "methane", "nitrous_oxide",
+    "coal_co2", "oil_co2", "gas_co2", "cement_co2", "flaring_co2", "land_use_change_co2",
+    "temperature_change_from_ghg",
+]
 
 
 def fetch(url: str) -> bytes:
