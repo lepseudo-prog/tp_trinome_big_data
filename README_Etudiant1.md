@@ -107,15 +107,9 @@ docker exec tp-namenode sh -c "hdfs dfs -put /tmp/epa/*.csv /epa/raw/"
 docker exec tp-namenode hdfs dfs -ls /epa/raw
 ```
 
-### 7. Étape J3–J5 — Job MapReduce #1 : `EpaCleanJob`
+### 7. Job MapReduce 1 : `EpaCleanJob`
 
-#### 7.1 Réorganisation de l'arborescence (conforme au README principal)
-
-- **Suppression** de `src/main/java/Environnement/` (le `EpaClean.java` non compilable et non MapReduce, le `CleanCounters.java` orphelin, les `OwidClean.java`/`FoastatClean.java` vides) — récupérable dans l'historique git (commit `a01f227`).
-- **Création** : `src/main/java/bigdata/clean/EpaCleanJob.java`, dossiers `bigdata/air/` et `bigdata/ghg/` (réservés Étudiants 2 et 3, `.gitkeep`), `viz/` et `report/` (`.gitkeep`).
-- `target/` ajouté au `.gitignore`.
-
-#### 7.2 Architecture du job (`bigdata/clean/EpaCleanJob`)
+#### 7.1 Architecture du job (`bigdata/clean/EpaCleanJob`)
 
 - **Mapper** : lecture ligne par ligne, parsing commons-csv (champs quotés), colonnes repérées **par leur nom** via l'en-tête relu au début du fichier par chaque split (robuste aux variations d'années). Validation : date ISO, champs requis, nombres, plages physiques. Émet `(clé composite → valeur préfixée)`.
 - **Déduplication distribuée** : clé `State Code | County Code | Site Num | POC | Parameter Code | Date Local`. Le Reducer garde **une** observation par clé, choisie de façon **déterministe** (indépendante de l'ordre du shuffle) :
@@ -127,13 +121,13 @@ docker exec tp-namenode hdfs dfs -ls /epa/raw
 - **Sortie** : contrat TSV `date \t pollutant \t state \t county \t lat \t lon \t mean_val \t max_val \t aqi` (pollutant = nom court : ozone/pm25/no2/co).
 - **Compteurs** (`EpaCounters`) : `TOTAL_ROWS`, `VALID_ROWS`, `DUPLICATES`, `MISSING_VALUES`, `OUTLIERS`, `INVALID_ROWS`, `SKIPPED_HOURLY_ROWS`, `UNKNOWN_POLLUTANT`.
 
-#### 7.3 Anomalies rencontrées et corrigées (matière pour le rapport)
+#### 7.2 Anomalies rencontrées et corrigées (matière pour le rapport)
 
 1. **PathFilter appliqué au répertoire racine** : `FileInputFormat` passe le filtre via `globStatus` sur l'entrée elle-même — un filtre « *.csv » pur rejetait le répertoire `/epa/raw` (`Input path does not exist`). Le filtre accepte désormais les répertoires.
 2. **`MRAppMaster` introuvable sous YARN** (images bde2020) : il faut `yarn.app.mapreduce.am.env` / `mapreduce.map.env` / `mapreduce.reduce.env` = `HADOOP_MAPRED_HOME=/opt/hadoop-3.2.1` dans `hadoop.env` (le `/opt/hadoop` de la doc ne correspond pas au `HADOOP_HOME` réel de l'image).
 3. **Combiner et préfixe de priorité** : première version où le Combiner réémettait la valeur « dénudée » → le Reducer réinterprétait le TSV et tronquait `date`/`pollutant` (33,5 Mo → 25,8 Mo à nombre de lignes égal). Corrigé : le Combiner réémet la valeur préfixée.
 
-#### 7.4 Résultats mesurés (YARN — daily CO 2023 + daily ozone 2023, 193 Mo)
+#### 7.3 Résultats mesurés (YARN — daily CO 2023 + daily ozone 2023, 193 Mo)
 
 | Compteur | Valeur | Contrôle |
 |---|---|---|
@@ -145,9 +139,9 @@ docker exec tp-namenode hdfs dfs -ls /epa/raw
 
 Bilan exact : `VALID_ROWS + DUPLICATES + OUTLIERS = 549 698` → **zéro ligne perdue**. Sortie : 33,5 Mo de TSV (`/epa/epa_clean`).
 
-**Déterminisme prouvé** : exécution sans Combiner / 1 reducer **vs** avec Combiner / 2 reducers → compteurs identiques et md5 identiques des sorties triées (`84c04c4f…`). Garantie essentielle pour les benchmarks J6–J7 (le résultat ne dépend pas de la configuration).
+**Déterminisme prouvé** : exécution sans Combiner / 1 reducer **vs** avec Combiner / 2 reducers → compteurs identiques et md5 identiques des sorties triées (`84c04c4f…`). Garantie essentielle pour les benchmarks (le résultat ne dépend pas de la configuration).
 
-#### 7.5 Commandes
+#### 7.4 Commandes
 
 ```bash
 # build (cf. §3) puis déploiement du jar dans le conteneur
@@ -156,7 +150,7 @@ docker cp target/tp-bigdata.jar tp-namenode:/tmp/tp-bigdata.jar
 # run standard (HDFS -> HDFS)
 docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob /epa/raw /epa/epa_clean
 
-# variantes benchmark (J6-J7)
+# variantes benchmark
 docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob \
     -D mapred.reduce.tasks=4 -D epa.clean.combiner=true /epa/raw /epa/out_r4c
 
@@ -167,7 +161,7 @@ docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob
 
 Attention : `/tmp` des conteneurs est effacé à chaque `docker compose up -d` (recréation) — re-faire le `docker cp` du jar et des éventuels fichiers d'entrée ; HDFS lui est conservé (volumes).
 
-### 8. Étape J6–J7 — Harnais de benchmarks : `scripts/benchmark.sh`
+### 8. Harnais de benchmarks : `scripts/benchmark.sh`
 
 Bash script exécuté **dans le conteneur `tp-namenode`** (bash car Hadoop y est installé), qui balaie la matrice du sujet et collecte pour chaque exécution :
 
@@ -193,10 +187,10 @@ docker exec tp-namenode bash /tmp/benchmark.sh --echelons v200,v1g,v4g --reducer
 
 Sortie : CSV des résultats sur stdout + déposé dans `HDFS:/epa/bench/resultats_bench_<horodatage>.csv` (un fichier par campagne, horodaté). Journaux bruts conservés dans `/tmp/bench_*.log` du conteneur.
 
-**Notes de méthode** (reprises dans le rapport) :
+**Notes de méthode** :
 - exécutions **strictement séquentielles** : ne jamais lancer deux campagnes en parallèle (contamination des mesures) ;
 - le premier job d'une session paie l'échauffement JVM/caches HDFS : l'écarter ou relancer la campagne ;
-- la campagne officielle (matrice complète) se fera en J8–J10 sur la **machine de référence** avec ce même script.
+- la campagne officielle (matrice complète) se fera sur la **machine de référence** avec ce même script.
 
 **Résultats de la campagne de validation (14 exécutions, 05/12/2026)** — 0 échec, compteurs identiques dans les 14 exécutions (déterminisme) :
 
@@ -217,24 +211,11 @@ Sortie : CSV des résultats sur stdout + déposé dans `HDFS:/epa/bench/resultat
 | v4g (4,25 Go) | 1 | off | 211 | 322,0 | 788 221 | 495 | 1,54 |
 | v4g | 1 | on | 195 | 318,8 | 717 240 | 462 | 1,30 |
 
-**Effet du Combiner mesuré sur le shuffle (v1g, 1 reducer)** : enregistrements pré-shuffle 2 997 162 → 2 323 252 (−22 %) ; octets de shuffle 343,1 Mo → 266,9 Mo (−22 %).
+**Effet du Combiner mesuré sur le shuffle (v1g, 1 reducer)** : enregistrements pré-shuffle 2 997 162 -> 2 323 252 (−22 %) ; octets de shuffle 343,1 Mo -> 266,9 Mo (−22 %).
 
-**Premières lectures** (à approfondir en J8–J10 sur la machine de référence) :
+**Premières lectures** (à approfondir) :
 - **Reducers** : sur un pseudo-cluster mono-nœud, 1 reducer est le plus rapide (27 s vs 33-35 s sur v200 ; 76 s vs 84-86 s sur v1g) — les reducers supplémentaires n'apportent pas de parallélisme réel ici et ajoutent du tri/shuffle ; c'est sur un cluster multi-conteneurs/multi-nœuds que la variable deviendra parlante.
 - **Combiner** : gain de durée modeste (−5 à −8 %) mais réduction nette des ressources : −22 % de shuffle, −6 à −9 % de MB-seconds YARN, −15 à −17 % de pic mémoire reduce — logique : la sélectivité de la clé composite est déjà forte (2 à 3 valeurs par clé en moyenne), le Combiner fusionne surtout les doublons « standards » localement.
-
-### 9. Prochaines étapes — J8–J10
-
-- [ ] Campagne de benchmarks officielle (matrice complète 18 exécutions) sur la machine de référence.
-- [ ] Ré-ingérer `/epa/raw` sur cette machine (procédure identique), puis produire courbes/segmentations (volume, combiner, reducers).
-- [ ] Faire tourner les JARs des Étudiants 2 et 3 via le même harnais (variable d'environnement `JAR=`).
-- [ ] Collecte des tableaux/courbes pour la section *Évaluation des performances* du rapport.
-
-### 10. À signaler à l'équipe
-
-- **Étudiant 3** : le prétraitement FAOSTAT doit dépivoter le format large (le squelette Java présent ne le fait pas) ; attention aux valeurs négatives OWID légitimes (puits de carbone).
-- **Étudiant 2** : le contrat TSV est confirmé ; les fichiers `daily` ont `Arithmetic Mean` (et non `Sample Measurement`) — impacte aussi ses tests sur l'échantillon.
-- Le README principal annonce ×5–×25 comme ratio de décompression EPA : la mesure réelle est ≈ ×30–×35 — à corriger pour calibrer les volumes de benchmark.
 
 ---
 *Document généré le 05/12/2026 — Étudiant 1. Ce fichier suit l'avancement du périmètre E1 ; le README principal reste la référence commune (contrat TSV, sources, plan global).*

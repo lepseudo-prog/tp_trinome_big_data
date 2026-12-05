@@ -35,7 +35,7 @@ import org.apache.hadoop.util.Tool;
 import org.apache.hadoop.util.ToolRunner;
 
 /**
- * Job MapReduce #1 (Étudiant 1, J3–J5) : prétraitement des CSV bruts EPA AirData.
+ * Job MapReduce 1: prétraitement des CSV bruts EPA AirData.
  *
  * <p>Entrées : fichiers {@code daily_<code>_<année>.csv} et/ou {@code hourly_<code>_<année>.csv}
  * d'EPA AirData (la nature du fichier est détectée d'après son nom).

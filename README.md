@@ -4,6 +4,98 @@ Projet M2 Informatique (Sujet 2) : analyse de données environnementales avec Ha
 
 **Livrables (05/12/2026)** : rapport + codes sources.
 
+## Guide de lancement — reproduire les tests de bout en bout
+
+Tout est reproductible sur un PC standard : il faut **Docker Desktop** (Hadoop tourne entièrement dans des conteneurs) et **Python 3** (uniquement pour collecter les données). Aucune installation locale de Hadoop, Java ou Maven n'est nécessaire. Les commandes ci-dessous sont écrites pour **PowerShell (Windows)**, la machine de référence du projet ; sous Linux/Mac remplacer `${PWD}` par `$(pwd)`.
+
+### Étape 1 — Démarrer le cluster Hadoop
+
+1. Lancer **Docker Desktop**.
+2. À la racine du dépôt :
+   ```bash
+   docker compose up -d
+   ```
+3. Le premier démarrage télécharge ~2 Go d'images et formate HDFS (~30 s après le pull). Vérifier :
+   ```bash
+   docker compose ps        # 5 conteneurs "healthy" : namenode, datanode, resourcemanager, nodemanager, historyserver
+   ```
+4. Interfaces web : NameNode http://localhost:9870 · ResourceManager http://localhost:8088 · HistoryServer http://localhost:8188
+
+### Étape 2 — Collecter les données (2 options)
+
+**Option A — échantillon (~60 Mo)**, suffit pour valider tout le pipeline :
+```bash
+python scripts/fetch_sample_data.py          # -> sample_data/ (EPA 6 États + OWID + FAOSTAT)
+```
+**Option B — corpus de benchmark (~4,3 Go décompressés / ~200 Mo téléchargés)** :
+```bash
+python scripts/fetch_full_epa.py --freq daily --years 2018-2025    # -> data/raw/epa/ (32 CSV)
+```
+`--dry-run` liste le plan de téléchargement.
+
+### Étape 3 — Construire le jar
+
+```bash
+docker run --rm -v "${PWD}:/src" -v tp_m2:/root/.m2 -w //src maven:3.9-eclipse-temurin-17 mvn -B package
+```
+Produit `target/tp-bigdata.jar` (jar « fat » incluant commons-csv). Le volume `tp_m2` conserve le cache Maven : premier build ≈ 2 min, suivants ≈ 10 s. (Variante : Maven installé localement → `mvn package`.)
+
+### Étape 4 — Ingérer les données dans HDFS
+
+Le compose monte `data/` en lecture seule dans le conteneur NameNode (`/mnt/data`) :
+```bash
+docker exec tp-namenode hdfs dfs -mkdir -p /epa/raw
+docker exec tp-namenode bash -c "hdfs dfs -put -f /mnt/data/raw/epa/daily_*.csv /epa/raw/"
+docker exec tp-namenode hdfs dfs -count /epa/raw          # attendu : 32 fichiers, ~4,25 Go
+```
+(Pour l'option A seulement, remplacer le chemin par le CSV d'échantillon copié via `docker cp`.)
+
+### Étape 5 — Lancer le job de prétraitement `EpaCleanJob`
+
+```bash
+docker cp target/tp-bigdata.jar tp-namenode:/tmp/tp-bigdata.jar
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob /epa/raw /epa/epa_clean
+```
+À la fin de l'exécution s'affichent les **compteurs** (`TOTAL_ROWS`, `VALID_ROWS`, `DUPLICATES`, `MISSING_VALUES`, `OUTLIERS`…) et la sortie est écrite en TSV conforme au contrat (`date, pollutant, state, county, lat, lon, mean_val, max_val, aqi`).
+
+Vérifier le résultat :
+```bash
+docker exec tp-namenode hdfs dfs -cat /epa/epa_clean/part-r-00000 | head
+```
+
+Variantes (leviers de benchmark) :
+```bash
+# 4 reducers
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob -D mapred.reduce.tasks=4 /epa/raw /epa/out_r4
+# avec Combiner
+docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob -D epa.clean.combiner=true /epa/raw /epa/out_comb
+```
+
+### Étape 6 — Campagne de benchmarks
+
+```bash
+docker cp scripts/benchmark.sh tp-namenode:/tmp/benchmark.sh
+docker exec tp-namenode bash /tmp/benchmark.sh --echelons v200,v1g,v4g --reducers 1,2,4 --combiner both
+```
+Le harnais balaie la matrice (volume × Combiner × reducers) et sort un CSV de résultats (durée, compteurs, CPU, mémoire, agrégats YARN), déposé dans `HDFS:/epa/bench/resultats_bench_<horodatage>.csv`. Mesures de référence obtenues : `README_Etudiant1.md` §8.
+
+### Étape 7 — Arrêter / réinitialiser
+
+```bash
+docker compose down        # arrête tout ; les données HDFS (volumes) sont conservées
+docker compose down -v     # arrête et efface TOUT, données HDFS incluses
+```
+
+### Dépannage rapide
+
+| Symptôme | Solution |
+|---|---|
+| Job refusé : « output directory already exists » | changer le nom de sortie|
+| `/tmp/tp-bigdata.jar` introuvable dans le conteneur | `/tmp` est effacé à chaque recréation de conteneurs : refaire le `docker cp` de l'étape 5 |
+| Compteurs absents de la sortie | relancer sans `tail` : la fin du flux client contient la table des compteurs |
+
+Journal détaillé (audit, choix techniques, résultats mesurés, anomalies corrigées) : `README_Etudiant1.md`.
+
 ## Sources de données (sans clé API — URLs vérifiées le 23/11/2026)
 
 | Axe | Source | Volume | Notes |
@@ -63,14 +155,14 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
 ### Étudiant 1 — Infra, Collecte massive, Prétraitement EPA & Benchmarks
 *Responsable de la crédibilité « Big Data » (volume, nettoyage chiffré, mesure de performances).*
 
-- [ ] **J1–J2 — Environnement & Collecte complète**
+- [x] **J1–J2 — Environnement & Collecte complète**
   - Mettre en place le `docker-compose.yml` Hadoop/HDFS (ou script d'install) et le `pom.xml` Maven commun.
   - Écrire `scripts/fetch_full_epa.py` pour télécharger plusieurs années × plusieurs polluants EPA (quotidiens + horaires : Ozone `44201`, PM2.5 `88101`, NO2 `42602`, CO `42101`) afin d'atteindre **3 à 6 Go décompressés** pour les runs de benchmark.
-- [ ] **J3–J5 — Job MapReduce #1 : Prétraitement EPA (`EpaCleanJob`)**
+- [x] **J3–J5 — Job MapReduce #1 : Prétraitement EPA (`EpaCleanJob`)**
   - Lire les CSV bruts EPA, gérer le parsing CSV (virgules entre guillemets), supprimer doublons (clé composite `site+poc+param+date`), filtrer valeurs manquantes/négatives/aberrantes.
   - Écrire au format `epa_clean/` défini dans le contrat.
   - Ajouter des **Counters Hadoop** (`TOTAL_ROWS`, `VALID_ROWS`, `DUPLICATES`, `MISSING_VALUES`, `OUTLIERS`) pour le rapport.
-- [ ] **J6–J7 — Harnais de Benchmarks (`scripts/benchmark.sh`)**
+- [x] **J6–J7 — Harnais de Benchmarks (`scripts/benchmark.sh`)**
   - Mesurer temps d'exécution, CPU/RAM et métriques YARN en faisant varier :
     1. **Volume de données** : 200 Mo → 1 Go → 4+ Go
     2. **Avec vs sans `Combiner`**

@@ -36,8 +36,6 @@
 # Remarques :
 #   - le premier job d'une session est plus lent (JVM, caches) : écarter
 #     éventuellement la première mesure ou relancer le script deux fois ;
-#   - campagne officielle (J8-J10) : exécuter la matrice complète sur la
-#     machine de référence, avec les mêmes données ingérées au préalable.
 # =====================================================================
 set -u
 
@@ -194,6 +192,6 @@ done
 echo
 echo "=================== RÉSULTATS ==================="
 cat "$FICHIER_CSV"
-hdfs dfs -put -f "$FICHIER_CSV" "$DOSSIER_RESULTATS/resultats_bench.csv"
+hdfs dfs -put -f "$FICHIER_CSV" "$DOSSIER_RESULTATS/$(basename "$FICHIER_CSV")"
 echo
-echo "Résultats déposés dans HDFS : $DOSSIER_RESULTATS/resultats_bench.csv"
+echo "Résultats déposés dans HDFS : $DOSSIER_RESULTATS/$(basename "$FICHIER_CSV")"
