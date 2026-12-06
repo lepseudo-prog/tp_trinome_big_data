@@ -1,0 +1,1007 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\frenchsetup{StandardItemLabels=true}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[top=2.2cm,bottom=2.2cm,left=2.2cm,right=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage[labelsep=colon,labelfont=bf,font=small]{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{array}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{hyperref}
+
+\definecolor{uaBlue}{RGB}{22, 68, 118}
+\definecolor{uaTeal}{RGB}{27, 130, 115}
+\definecolor{uaOrange}{RGB}{210, 95, 20}
+\definecolor{uaGray}{RGB}{85, 92, 102}
+\definecolor{uaLight}{RGB}{244, 247, 251}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=uaBlue,
+  urlcolor=uaTeal,
+  citecolor=uaBlue,
+  pdftitle={Analyse de Données d'Environnement avec Hadoop MapReduce},
+  pdfauthor={Orlane DRAGIN, Matthias COUDOUX, Mathieu PHOULCHAND}
+}
+
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{uaBlue}}
+  {\chaptername\ \thechapter}{8pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-15pt}{18pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{uaBlue}}{\thesection}{0.8em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{uaTeal}}{\thesubsection}{0.7em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{uaGray}M2 Informatique - Big Data (Sujet 2)}
+\fancyhead[R]{\footnotesize\color{uaGray}\nouppercase{\leftmark}}
+\fancyfoot[L]{\footnotesize\color{uaGray}Université des Antilles - Pôle Guadeloupe}
+\fancyfoot[R]{\footnotesize\color{uaGray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\setlength{\headheight}{14pt}
+
+\newtcolorbox{keybox}[1]{
+  colback=uaLight,
+  colframe=uaBlue,
+  fonttitle=\bfseries,
+  title=#1,
+  arc=3pt,
+  boxrule=0.8pt
+}
+
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% =====================================================================
+% PAGE DE GARDE
+% =====================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{0.6cm}
+  \IfFileExists{logo-universite-des-antilles.png}{%
+    \includegraphics[height=1.6cm]{logo-universite-des-antilles.png}\\[0.2cm]
+  }{}
+  {\Large\bfseries\color{uaBlue} UNIVERSITÉ DES ANTILLES}\\[0.2cm]
+  {\large\color{uaGray} Pôle Guadeloupe - UFR Sciences Exactes et Naturelles}\\[0.15cm]
+  {\large\color{uaGray} Master 2 Informatique - Unité d'Enseignement Big Data}\\[1.4cm]
+
+  \rule{\linewidth}{1.5pt}\\[0.5cm]
+  {\Huge\bfseries\color{uaBlue} Analyse de Données d'Environnement\\[0.25cm] avec Hadoop MapReduce}\\[0.4cm]
+  {\Large\color{uaTeal} Sujet 2 : Qualité de l'Air, Émissions de Gaz à Effet de Serre\\[0.15cm] et Changement Climatique}\\[0.5cm]
+  \rule{\linewidth}{1.5pt}\\[1.5cm]
+
+  \begin{tcolorbox}[colback=uaLight,colframe=uaBlue,width=0.95\linewidth,arc=4pt,boxrule=0.8pt]
+    \centering
+    \textbf{\large Trinôme de projet}\\[0.35cm]
+    \small
+    \begin{tabularx}{\linewidth}{l L}
+      \textbf{Orlane DRAGIN} & Infrastructure Hadoop, collecte massive EPA, prétraitement et benchmarks \\
+      \textbf{Matthias COUDOUX} & Analyse de la qualité de l'air (EPA), agrégation spatio-temporelle et carte \\
+      \textbf{Mathieu PHOULCHAND} & Analyse GES \& Climat (OWID + FAOSTAT), visualisations et coordination rapport \\
+    \end{tabularx}
+  \end{tcolorbox}
+
+  \vfill
+
+  \begin{tcolorbox}[colback=white,colframe=uaTeal,width=0.92\linewidth,arc=3pt,boxrule=0.6pt]
+    \small
+    \textbf{Résumé.} Ce rapport présente la conception, l'implémentation et l'évaluation d'une plateforme
+    d'analyse environnementale fondée sur Apache Hadoop MapReduce (HDFS et YARN). Trois sources publiques
+    complémentaires sont exploitées : les mesures journalières EPA AirData (4,25 Go décompressés,
+    11,66 millions de lignes sur 2018-2025), les inventaires mondiaux d'émissions de gaz à effet de serre
+    Our World in Data (56 269 observations, 1750-2025) et les séries mensuelles d'anomalies thermiques
+    FAOSTAT (1961-2025). Un contrat TSV commun permet d'enchaîner neuf jobs MapReduce Java compilés dans
+    un JAR unique (\texttt{tp-bigdata.jar}). Les résultats mettent en évidence les zones critiques de
+    pollution atmosphérique aux États-Unis, la bascule historique vers le charbon comme première source
+    mondiale de CO$_2$, une corrélation très élevée ($r = 0{,}948$) entre CO$_2$ cumulé et réchauffement
+    terrestre (+1,45~$^\circ$C), ainsi que l'apport mesurable du \textit{Combiner} sur le volume de shuffle
+    (de -22,5~\% à -99,83~\% selon la sélectivité des clés).
+  \end{tcolorbox}
+
+  \vspace{1.0cm}
+  {\large\textbf{Date de livraison : 5 décembre 2026}}
+\end{titlepage}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+
+% =====================================================================
+% CHAPITRE 1 : INTRODUCTION
+% =====================================================================
+\chapter[Introduction et Objectifs]{Introduction, Contexte et Objectifs}
+
+\section{Contexte environnemental et enjeux Big Data}
+
+L'évaluation quantitative des pressions environnementales repose aujourd'hui sur l'exploitation de corpus
+massifs et hétérogènes issus de réseaux de capteurs, d'inventaires nationaux et d'observations climatiques.
+Deux dimensions majeures structurent cette problématique : d'une part, la \textbf{qualité de l'air à
+l'échelle locale et régionale}, dominée par des polluants à courte durée de vie (ozone troposphérique
+O$_3$, particules fines PM2.5, dioxyde d'azote NO$_2$, monoxyde de carbone CO) ayant des effets sanitaires
+immédiats ; d'autre part, les \textbf{émissions mondiales de gaz à effet de serre (GES)} (CO$_2$, CH$_4$,
+N$_2$O), dont l'accumulation sur plusieurs décennies entraîne un réchauffement climatique global.
+
+L'exploitation conjointe de ces jeux de données soulève des défis classiques du Big Data : volumes
+multi-gigaoctets de mesures journalières, schémas CSV hétérogènes (champs quotés, formats larges à
+dépivoter), forte proportion de doublons et de valeurs manquantes, nécessité d'agrégations déterministes
+reproductibles et maîtrise des coûts de shuffle dans un cadre distribué. Le paradigme \textbf{Hadoop
+MapReduce}, associé au système de fichiers distribué \textbf{HDFS} et à l'ordonnanceur \textbf{YARN},
+offre un cadre adapté pour structurer ce pipeline de bout en bout.
+
+\section{Objectifs du projet et répartition du trinôme}
+
+Conformément à l'énoncé du Sujet 2, notre projet couvre les six objectifs suivants :
+\begin{enumerate}
+  \item \textbf{Collecte de données} depuis des sources publiques vérifiées sans clé API (EPA, FAOSTAT,
+        Our World in Data).
+  \item \textbf{Prétraitement distribué} (déduplication, gestion des valeurs manquantes et aberrations,
+        normalisation, dépivotage) chiffré de façon exhaustive par des \textit{Counters} Hadoop.
+  \item \textbf{Analyse de la qualité de l'air} aux États-Unis (zones critiques, seuils AQI, saisonnalité,
+        évolution pluriannuelle et cartographie).
+  \item \textbf{Étude des émissions de GES et de leur lien avec le climat} (sources par décennie et
+        région, classements des principaux pays émetteurs, jointure MapReduce avec les anomalies thermiques).
+  \item \textbf{Visualisation et rédaction} d'un rapport scientifique et technique complet.
+  \item \textbf{Évaluation des performances} des programmes MapReduce selon le volume de données,
+        l'activation du \textit{Combiner} et le nombre de \textit{Reducers}.
+\end{enumerate}
+
+Pour travailler en parallèle sans blocage entre les trois membres, un \textbf{contrat de format TSV} a été
+figé dès le premier jour (section~\ref{sec:contrat}), permettant à chacun de développer et valider ses jobs
+en autonomie avant l'intégration complète dans un artefact Maven unique (\texttt{target/tp-bigdata.jar})
+exécuté sur une machine de référence commune :
+
+\begin{table}[H]
+  \centering
+  \caption{Répartition des responsabilités et des livrables au sein du trinôme.}
+  \label{tab:repartition}
+  \small
+  \begin{tabularx}{\textwidth}{l l L}
+    \toprule
+    \textbf{Étudiant} & \textbf{Axe principal} & \textbf{Livrables techniques majeurs} \\
+    \midrule
+    Orlane DRAGIN & Infra, Collecte EPA \& Benchmarks &
+      Stack Docker Hadoop (\texttt{docker-compose.yml}, \texttt{hadoop.env}), \texttt{pom.xml} commun,
+      \texttt{fetch\_full\_epa.py} (4,25 Go), \texttt{EpaCleanJob}, harnais \texttt{benchmark.sh},
+      intégration YARN plein volume, campagne de 18 benchmarks. \\
+    \addlinespace
+    Matthias COUDOUX & Qualité de l'air (EPA) &
+      4 jobs MapReduce (\texttt{AirQualityByZoneJob}, \texttt{AirQualityTopZonesJob},
+      \texttt{AirQualityDailyJob}, \texttt{AirQualityTemporalJob}), \texttt{AirStatsWritable},
+      outils de validation (\texttt{epa\_tools.py}), figures et carte interactive Folium. \\
+    \addlinespace
+    Mathieu PHOULCHAND & GES, Climat \& Rapport final &
+      4 jobs MapReduce (\texttt{GhgClimateCleanJob}, \texttt{GhgBySourceJob},
+      \texttt{GhgTopEmittersJob}, \texttt{GhgTempCorrelationJob}), \texttt{RegionMapper},
+      \texttt{SourceStatsWritable}, visualisations (\texttt{viz/ghg\_plots.py}), rapport final LaTeX/PDF. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Sources de données publiques retenues}
+
+Les trois jeux de données publics retenus sont téléchargeables directement par HTTP sans clé API et sont
+reproductibles via \texttt{scripts/fetch\_sample\_data.py} et \texttt{scripts/fetch\_full\_epa.py}.
+
+\begin{table}[H]
+  \centering
+  \caption{Synthèse des sources de données environnementales exploitées.}
+  \label{tab:sources}
+  \small
+  \begin{tabularx}{\textwidth}{l l l L}
+    \toprule
+    \textbf{Axe} & \textbf{Source} & \textbf{Volume brut} & \textbf{Couverture et contenu} \\
+    \midrule
+    Qualité de l'air & EPA AQS AirData & 4,25 Go (32 CSV) &
+      Mesures journalières US (2018-2025) pour 4 polluants : Ozone (\texttt{44201}), PM2.5 (\texttt{88101}),
+      NO$_2$ (\texttt{42602}), CO (\texttt{42101}). 11 660 288 lignes brutes (+ 454 Mo CO horaire 2023). \\
+    \addlinespace
+    Émissions GES & Our World in Data (CO2 \& GHG) & 4,3 Mo (1 CSV) &
+      56 269 lignes (pays x année, 1750-2025) : CO$_2$, CO$_2$/hab, total GES, CH$_4$, N$_2$O,
+      détail par source (charbon, pétrole, gaz, ciment, torchage, usage des sols) et contribution au réchauffement. \\
+    \addlinespace
+    Climat (volet OMM) & FAOSTAT Temperature Change & 9,6 Mo (1 CSV) &
+      9 792 lignes au format large (288 territoires x mois/saisons, colonnes \texttt{Y1961} à \texttt{Y2025}
+      + drapeaux \texttt{Y...F}). Anomalies mensuelles en $^\circ$C par rapport à la normale 1951-1980. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% =====================================================================
+% CHAPITRE 2 : INFRASTRUCTURE, COLLECTE ET PRETRAITEMENT
+% =====================================================================
+\chapter[Infrastructure et Prétraitement]{Infrastructure Hadoop, Collecte et Prétraitement}
+
+\section{Architecture du cluster Hadoop et chaîne logicielle}
+
+L'infrastructure repose sur un pseudo-cluster Apache Hadoop 3.2.1 conteneurisé avec Docker Compose
+(\texttt{docker-compose.yml} et \texttt{hadoop.env}), permettant à tout membre du trinôme de reproduire
+à l'identique l'environnement HDFS/YARN sans installation locale de Hadoop, Java ou Maven.
+
+\begin{table}[H]
+  \centering
+  \caption[Services du cluster Hadoop mono-machine conteneurisé.]{Services du cluster Hadoop mono-machine conteneurisé (images \texttt{bde2020/hadoop-*:2.0.0-hadoop3.2.1-java8}).}
+  \label{tab:cluster}
+  \small
+  \begin{tabularx}{\textwidth}{l l l L}
+    \toprule
+    \textbf{Service} & \textbf{Conteneur} & \textbf{Interface Web} & \textbf{Rôle et paramètres principaux} \\
+    \midrule
+    NameNode & \texttt{tp-namenode} & \texttt{localhost:9870} & Métadonnées HDFS (\texttt{hdfs://namenode:9000}), montage \texttt{./data:/mnt/data:ro} \\
+    DataNode & \texttt{tp-datanode} & \texttt{localhost:9864} & Stockage des blocs HDFS (volume persistant, réplication 1) \\
+    ResourceManager & \texttt{tp-resourcemanager} & \texttt{localhost:8088} & Ordonnancement YARN des jobs MapReduce \\
+    NodeManager & \texttt{tp-nodemanager} & \texttt{localhost:8042} & Exécution des conteneurs (4 Go RAM, 2 vcores, shuffle actif) \\
+    HistoryServer & \texttt{tp-historyserver} & \texttt{localhost:8188} & Archivage des journaux et métriques des jobs terminés \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+L'ensemble des classes Java des trois étudiants est compilé dans un projet Maven unique (\texttt{pom.xml})
+via le conteneur \texttt{maven:3.9-eclipse-temurin-17} en cible \textbf{Java 8}
+(\texttt{release=8}) pour garantir la compatibilité avec la JVM Java 8 des conteneurs YARN.
+La dépendance \texttt{hadoop-client:3.3.6} est déclarée en portée \texttt{provided}, tandis que
+\texttt{commons-csv:1.14.1} (et ses dépendances transitives) est embarquée par \texttt{maven-shade-plugin}
+dans un artefact unique \texttt{target/tp-bigdata.jar} (1,1 Mo) regroupant les 12 classes du projet.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.38cm,
+    box/.style={rectangle, rounded corners=3pt, draw=uaBlue, fill=uaLight, thick,
+                align=center, font=\small, minimum height=0.85cm, inner sep=4pt},
+    data/.style={rectangle, draw=uaTeal, fill=white, thick, dashed,
+                 align=center, font=\small, minimum height=0.75cm, inner sep=4pt},
+    arr/.style={-{Stealth[length=2.3mm]}, thick, color=uaBlue}
+  ]
+    % EPA branch
+    \node[data] (raw_epa) {EPA AirData\\32 CSV (4,25 Go)};
+    \node[box, below=of raw_epa] (clean_epa) {\textbf{EpaCleanJob}\\Dédup + Filtres};
+    \node[data, below=of clean_epa] (tsv_epa) {\texttt{epa\_clean/}\\8,29 M obs. (571 Mo)};
+    \node[box, below left=0.65cm and 0.15cm of tsv_epa.south] (air1)
+      {\textbf{ByZoneJob}\\$\rightarrow$ \textbf{TopZonesJob}};
+    \node[box, below right=0.65cm and 0.15cm of tsv_epa.south] (air2)
+      {\textbf{DailyJob}\\$\rightarrow$ \textbf{TemporalJob}};
+    \draw[arr] (raw_epa) -- (clean_epa);
+    \draw[arr] (clean_epa) -- (tsv_epa);
+    \path (tsv_epa.south) -- ++(0,-0.30) coordinate (epa_split);
+    \draw[arr] (tsv_epa.south) -- (epa_split) -| (air1.north);
+    \draw[arr] (epa_split) -| (air2.north);
+
+    % GHG branch
+    \path (tsv_epa.south |- air2.south) coordinate (epa_bottom);
+    \node[data, below=1.0cm of epa_bottom] (raw_ghg)
+      {OWID (4,3 Mo)\\+ FAOSTAT (9,6 Mo)};
+    \node[box, below=of raw_ghg] (clean_ghg) {\textbf{GhgClimateCleanJob}\\Filtres + Dépivotage};
+    \node[data, below=of clean_ghg] (tsv_ghg) {\texttt{owid\_clean/} (48,3k)\\\texttt{fao\_clean/} (172,2k)};
+    \node[box, below left=0.65cm and 0.15cm of tsv_ghg.south] (ghg1)
+      {\textbf{GhgBySourceJob}\\\textbf{GhgTopEmittersJob}};
+    \node[box, below right=0.65cm and 0.15cm of tsv_ghg.south] (ghg2)
+      {\textbf{GhgTempCorrelationJob}\\Jointure Reduce-Side};
+    \draw[arr] (raw_ghg) -- (clean_ghg);
+    \draw[arr] (clean_ghg) -- (tsv_ghg);
+    \path (tsv_ghg.south) -- ++(0,-0.30) coordinate (ghg_split);
+    \draw[arr] (tsv_ghg.south) -- (ghg_split) -| (ghg1.north);
+    \draw[arr] (ghg_split) -| (ghg2.north);
+  \end{tikzpicture}
+  \caption{Architecture globale des pipelines MapReduce intégrés dans \texttt{tp-bigdata.jar}.}
+  \label{fig:arch}
+\end{figure}
+
+\section{Collecte massive EPA et contrat TSV commun}
+\label{sec:contrat}
+
+Le script \texttt{scripts/fetch\_full\_epa.py} (100~\% bibliothèque standard Python) automatise la collecte
+en streaming (blocs de 1 Mo, tentatives avec backoff, reprise idempotente, extraction atomique via
+\texttt{.part} et génération d'un manifeste \texttt{MANIFEST.tsv}). La collecte de 32 fichiers quotidiens
+sur 2018-2025 totalise \textbf{4,25 Go décompressés} (11 660 288 lignes : Ozone 1 035 Mo, PM2.5 2 125 Mo,
+NO$_2$ 423 Mo, CO 473 Mo), avec un ratio réel de décompression des archives ZIP de \textbf{x30 à x35}.
+
+Le contrat TSV partagé entre les étapes de prétraitement et d'analyse impose un format sans en-tête, sans
+guillemets et séparé par tabulations :
+\begin{itemize}
+  \item \texttt{epa\_clean/} (9 colonnes) : \texttt{date}, \texttt{pollutant}, \texttt{state},
+        \texttt{county}, \texttt{lat}, \texttt{lon}, \texttt{mean\_val}, \texttt{max\_val}, \texttt{aqi}.
+  \item \texttt{owid\_clean/} (15 colonnes) : \texttt{iso\_code}, \texttt{country}, \texttt{year},
+        \texttt{co2}, \texttt{co2\_per\_capita}, \texttt{total\_ghg}, \texttt{methane},
+        \texttt{nitrous\_oxide}, \texttt{coal}, \texttt{oil}, \texttt{gas}, \texttt{cement},
+        \texttt{flaring}, \texttt{luc}, \texttt{temp\_from\_ghg}.
+  \item \texttt{fao\_clean/} (4 colonnes) : \texttt{country}, \texttt{year}, \texttt{month},
+        \texttt{temp\_change}.
+\end{itemize}
+
+\section{Prétraitement distribué EPA : \texttt{EpaCleanJob}}
+
+Le job \texttt{bigdata.clean.EpaCleanJob} (Orlane DRAGIN) traite trois difficultés majeures des CSV EPA :
+(1) les champs quotés contenant des virgules et la variation d'ordre des colonnes entre années (résolus par
+\texttt{commons-csv} et relecture de l'en-tête du fichier dans \texttt{setup()} pour chaque split) ;
+(2) la multiplicité d'observations pour une même clé composite \texttt{State|County|Site|POC|Parameter|Date}
+liée aux standards \texttt{1-HOUR}/\texttt{8-HR} et aux révisions EPA ; (3) les valeurs manquantes,
+négatives ou hors plages physiques (AQI hors $[0;500]$, coordonnées hors globe).
+
+La déduplication dans le Reducer (et son Combiner optionnel \texttt{-D epa.clean.combiner=true}) suit une
+règle \textbf{strictement déterministe}, indépendante de l'ordre du shuffle : priorité à la ligne dont
+l'AQI est renseigné, puis révision la plus récente (\texttt{Date of Last Change}), puis ligne TSV
+lexicographiquement minimale. Le déterminisme a été prouvé par empreintes MD5 identiques entre configurations
+avec/sans Combiner et 1/2 reducers.
+
+\begin{table}[H]
+  \centering
+  \caption{Compteurs Hadoop de \texttt{EpaCleanJob} sur le corpus complet (32 fichiers daily, 4,25 Go, 227 s).}
+  \label{tab:epa_counters}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{l r r L}
+    \toprule
+    \textbf{Compteur Hadoop} & \textbf{Valeur} & \textbf{Part} & \textbf{Vérification / Signification} \\
+    \midrule
+    \texttt{TOTAL\_ROWS} & 11 660 256 & 100,00 \% & 11 660 288 lignes brutes moins 32 en-têtes \\
+    \texttt{VALID\_ROWS} & \textbf{8 293 256} & 71,12 \% & Lignes TSV propres écrites (571 Mo, réduction x7,4) \\
+    \texttt{DUPLICATES} & 3 322 752 & 28,50 \% & Standards multiples (1-HOUR/8-HR) et révisions \\
+    \texttt{OUTLIERS} & 44 248 & 0,38 \% & Moyennes négatives, AQI hors [0;500], coordonnées invalides \\
+    \texttt{MISSING\_VALUES} & 3 379 089 & 28,98 \% & Compteur non exclusif avant déduplication (AQI/max vides) \\
+    \midrule
+    \textbf{Bilan exact} & \textbf{11 660 256} & \textbf{100,00 \%} & \texttt{VALID + DUPLICATES + OUTLIERS = TOTAL} (zéro perte) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Prétraitement OWID et FAOSTAT : \texttt{GhgClimateCleanJob}}
+
+Le job \texttt{bigdata.clean.GhgClimateCleanJob} (Mathieu PHOULCHAND) enchaîne deux sous-jobs MapReduce
+produisant respectivement \texttt{owid\_clean/} et \texttt{fao\_clean/} (avec modes unitaires
+\texttt{-D ghg.clean.mode=owid|fao|both} et Combiner activable). L'audit préalable des données brutes a
+conduit à quatre règles essentielles :
+\begin{enumerate}
+  \item \textbf{Exclusion des agrégats OWID} : les 7 963 lignes sans \texttt{iso\_code} ou préfixées
+        \texttt{OWID\_} (continents, \texttt{World}, groupes de revenus) sont filtrées pour éviter tout
+        double comptage.
+  \item \textbf{Conservation des puits de carbone} : 5 766 lignes OWID ont un \texttt{land\_use\_change\_co2}
+        négatif et 488 un \texttt{total\_ghg} négatif (absorption forestière nette). Seules les émissions
+        fossiles négatives sont rejetées comme aberrations.
+  \item \textbf{Dépivotage et filtrage calendaire FAOSTAT} : le fichier large (138 colonnes) est dépivoté
+        sur les 65 colonnes \texttt{Y1961} à \texttt{Y2025} en ignorant les drapeaux \texttt{Y...F}. Seules
+        les lignes \texttt{Element == "Temperature change"} et les 12 mois calendaires (\texttt{01} à
+        \texttt{12}) sont conservés (exclusion des 4 saisons et de \texttt{Meteorological year} afin
+        d'éviter le double comptage dans les moyennes annuelles). Les agrégats régionaux
+        (\texttt{Area Code >= 5000}) et le doublon \texttt{China, mainland} (code 41) sont écartés, à
+        l'exception de \texttt{World} (code 5000, série mondiale pondérée par surface terrestre).
+  \item \textbf{Normalisation des noms de pays} : 27 pays majeurs portent un libellé différent entre
+        FAOSTAT et OWID (ex. \textit{United States of America} vs \textit{United States}, \textit{Russian
+        Federation} vs \textit{Russia}, \textit{United Kingdom of Great Britain and Northern Ireland} vs
+        \textit{United Kingdom}, \textit{Republic of Korea} vs \textit{South Korea}, \textit{Turkiye} vs
+        \textit{Turkey}, \textit{Viet Nam} vs \textit{Vietnam}). Une table de normalisation dans le Mapper
+        permet d'aligner \textbf{218 pays} pour la jointure climatique.
+\end{enumerate}
+
+\begin{table}[H]
+  \centering
+  \caption{Compteurs Hadoop de \texttt{GhgClimateCleanJob} (identiques en mode local et sur cluster YARN).}
+  \label{tab:ghg_counters}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{l l r L}
+    \toprule
+    \textbf{Source} & \textbf{Compteur Hadoop} & \textbf{Valeur} & \textbf{Vérification / Signification} \\
+    \midrule
+    OWID & \texttt{OWID\_TOTAL\_ROWS} & 56 269 & Total lignes de données lues \\
+    OWID & \texttt{OWID\_SKIPPED\_AGGREGATES} & 7 963 & Entités non-pays (\texttt{iso\_code} vide) \\
+    OWID & \texttt{OWID\_VALID\_ROWS} & \textbf{48 306} & 48 306 + 7 963 = 56 269 (zéro perte, 15 colonnes) \\
+    OWID & \texttt{OWID\_MISSING\_VALUES} & 42 221 & Lignes avec au moins 1 champ vide (conservées) \\
+    \midrule
+    FAOSTAT & \texttt{FAO\_TOTAL\_ROWS} & 9 792 & Total lignes brutes lues \\
+    FAOSTAT & \texttt{FAO\_SKIPPED\_NON\_TEMP} & 4 896 & Lignes \textit{Standard Deviation} exclues \\
+    FAOSTAT & \texttt{FAO\_SKIPPED\_NON\_MONTHLY} & 1 440 & 4 saisons + \textit{Meteorological year} (5 x 288) \\
+    FAOSTAT & \texttt{FAO\_SKIPPED\_AGGREGATES} & 456 & 37 agrégats régionaux + \textit{China, mainland} (38 x 12) \\
+    FAOSTAT & \texttt{FAO\_TOTAL\_CELLS} & 195 000 & 3 000 séries mensuelles x 65 années (1961-2025) \\
+    FAOSTAT & \texttt{FAO\_MISSING\_VALUES} & 22 789 & Cellules vides ignorées lors du dépivotage \\
+    FAOSTAT & \texttt{FAO\_VALID\_ROWS} & \textbf{172 211} & 172 211 + 22 789 = 195 000 (zéro perte, 4 colonnes) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Anomalies techniques rencontrées et corrigées}
+
+La mise en œuvre sur YARN a permis d'identifier et de corriger cinq anomalies concrètes :
+(1) absence de \texttt{CLUSTER\_NAME} empêchant le formatage initial du NameNode ;
+(2) liaison YARN par défaut sur \texttt{0.0.0.0} bloquant l'enregistrement du NodeManager (corrigée par
+adresses explicites dans \texttt{hadoop.env}) ;
+(3) application du \texttt{PathFilter} au répertoire racine lui-même par \texttt{FileInputFormat}
+(rejetant \texttt{/epa/raw} tant que les répertoires n'étaient pas explicitement acceptés) ;
+(4) absence de \texttt{HADOOP\_MAPRED\_HOME=/opt/hadoop-3.2.1} dans l'environnement des conteneurs YARN
+rendant \texttt{MRAppMaster} introuvable ;
+(5) troncature de colonnes lors de la première version du Combiner de \texttt{EpaCleanJob} lorsque le
+préfixe de priorité était retiré trop tôt (corrigée par conservation du préfixe jusqu'au Reducer final).
+
+% =====================================================================
+% CHAPITRE 3 : QUALITE DE L'AIR (EPA)
+% =====================================================================
+\chapter[Qualité de l'Air (EPA)]{Analyse de la Qualité de l'Air aux États-Unis (EPA)}
+
+Cette section synthétise la contribution de \textbf{Matthias COUDOUX} ainsi que son intégration sur le
+corpus plein volume réalisée avec \textbf{Orlane DRAGIN}.
+
+\section{Méthodologie MapReduce et structure \texttt{AirStatsWritable}}
+
+L'analyse de la qualité de l'air s'appuie sur deux indicateurs complémentaires : les concentrations
+physiques (ppm pour l'ozone O$_3$, $\mu$g/m$^3$ pour les particules fines PM2.5) et l'\textbf{Air Quality
+Index (AQI)}, avec deux seuils sanitaires critiques : $\text{AQI} > 100$ (mauvais pour les groupes
+sensibles) et $\text{AQI} > 150$ (mauvais pour l'ensemble de la population).
+
+Quatre jobs MapReduce organisés en deux branches exploitent le fichier \texttt{epa\_clean/} :
+\begin{itemize}
+  \item \textbf{Branche 1 (Zones critiques)} : \texttt{AirQualityByZoneJob} agrège les observations par clé
+        composite $(\text{État}, \text{Comté}, \text{Polluant}, \text{Année})$ à l'aide d'un objet binaire
+        \texttt{AirStatsWritable} regroupant effectif $N$, sommes des concentrations/AQI/coordonnées,
+        maximums et compteurs de dépassements. Les opérations de fusion (\texttt{merge()}) étant associatives
+        et commutatives, un \textbf{Combiner} pré-agrège les statistiques localement avant le shuffle.
+        \texttt{AirQualityTopZonesJob} utilise ensuite un tas minimum (\texttt{PriorityQueue}, complexité
+        $O(n \log k)$ avec $k = 15$) pour extraire le Top 15 par AQI moyen et AQI maximal.
+  \item \textbf{Branche 2 (Analyse temporelle)} : plusieurs stations pouvant mesurer un même comté le même
+        jour, \texttt{AirQualityDailyJob} ramène d'abord les données au grain journalier
+        (État, Comté, Polluant, Date) en définissant un indicateur binaire
+        $J_s(d) = 1$ si $\text{AQI}_{\max}(d) > s$. \texttt{AirQualityTemporalJob} calcule ensuite les
+        moyennes pondérées par effectif et le nombre de jours-comtés critiques à quatre échelles
+        (\texttt{YEAR}, \texttt{MONTH}, \texttt{GLOBAL\_YEAR}, \texttt{GLOBAL\_MONTH}).
+\end{itemize}
+
+\section{Résultats analytiques sur 2021-2023 et intégration plein volume}
+
+Sur le corpus de référence 2021-2023 (Ozone et PM2.5, nettoyé par \texttt{EpaCleanJob}), \textbf{2 505 609}
+observations dotées d'un AQI (sur 2 521 962 nettoyées, soit 16 353 lignes sans AQI exclues) ont produit
+4 200 agrégats annuels par zone, 1 286 611 agrégats journaliers, 50 988 agrégats temporels et 180
+classements. En intégration plein volume sur le cluster YARN (4 polluants sur 2018-2025, 8 293 256
+observations propres), la chaîne complète a produit 14 538 zones-années, 4 550 019 jours-zones, 58 524
+observations $\text{AQI} > 100$ (0,71~\%) et 11 127 observations $\text{AQI} > 150$ (0,13~\%), avec une
+continuité exacte de 100~\% en sortie de \texttt{EpaCleanJob} (seulement 0,49~\% de lignes sans AQI rejetées
+en aval grâce à la priorisation AQI du prétraitement).
+
+\begin{table}[H]
+  \centering
+  \caption{Évolution annuelle de la qualité de l'air (corpus collectif 2021-2023, Ozone et PM2.5).}
+  \label{tab:air_annuel}
+  \footnotesize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{l c r r r r r}
+    \toprule
+    \textbf{Polluant} & \textbf{Année} & \textbf{Observations} & \textbf{AQI moy.} & \textbf{AQI max} & \textbf{Jours $>$ 100} & \textbf{Jours $>$ 150} \\
+    \midrule
+    Ozone & 2021 & 393 871 & 39,92 & 239 & 2 769 & 420 \\
+    Ozone & 2022 & 386 953 & 39,71 & 264 & 1 906 & 206 \\
+    Ozone & 2023 & 387 520 & 41,84 & 215 & 3 716 & 321 \\
+    \midrule
+    PM2.5 & 2021 & 425 241 & 40,31 & 389 & 1 855 & 581 \\
+    PM2.5 & 2022 & 461 011 & 37,58 & 474 & 805 & 217 \\
+    PM2.5 & 2023 & 451 013 & 40,31 & 368 & 2 077 & 837 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Évolution annuelle et explosion des épisodes critiques en 2023}
+
+Entre 2022 et 2023, l'AQI moyen augmente de \textbf{+5,36~\%} pour l'ozone (39,71 à 41,84) et de
+\textbf{+7,27~\%} pour les PM2.5 (37,58 à 40,31). Cette hausse apparemment modérée des moyennes masque une
+intensification beaucoup plus marquée des épisodes critiques : les jours-comtés dépassant le seuil
+$\text{AQI} > 100$ bondissent de \textbf{+95~\%} pour l'ozone (1 906 à 3 716) et les dépassements sévères
+$\text{AQI} > 150$ pour les PM2.5 augmentent de \textbf{+286~\%} (217 à 837), notamment lors du pic
+exceptionnel de juin 2023 (AQI mensuel moyen de 54,15 pour l'ozone et 54,64 pour les PM2.5, période marquée
+en Amérique du Nord par d'intenses panaches d'incendies de forêt).
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{air_quality/collective_figures/01_evolution_annuelle.png}
+    \caption{Évolution annuelle de l'AQI moyen (2021-2023).}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{air_quality/collective_figures/03_saisonnalite.png}
+    \caption{Profil saisonnier moyen par mois.}
+  \end{subfigure}
+  \caption{Tendances annuelles et saisonnalité contrastée de l'ozone et des particules PM2.5 aux États-Unis.}
+  \label{fig:air_saison}
+\end{figure}
+
+\subsection{Saisonnalité et zones géographiques critiques}
+
+La figure~\ref{fig:air_saison}(b) illustre deux dynamiques physiques distinctes : l'\textbf{ozone} suit une
+courbe unimodale nette avec un pic entre mai et août (rayonnement solaire et températures élevées favorisant
+les réactions photochimiques), tandis que les \textbf{PM2.5} présentent un profil bimodal combinant des pics
+estivaux (feux de forêt, conditions anticycloniques) et des niveaux soutenus en hiver (chauffage et
+inversions thermiques).
+
+Les classements Top 15 (figure~\ref{fig:air_top}) mettent en évidence une forte concentration des zones
+critiques dans l'Ouest américain : pour l'ozone, les comtés de \textbf{San Bernardino} (Californie, AQI
+moyen 60,40 en 2023, pics récurrents au-dessus de 210), \textbf{Tulare} (Californie, 56,96),
+\textbf{Riverside} (Californie), \textbf{Maricopa} (Arizona, pic à 264 en 2022) et \textbf{Chaffee}
+(Colorado, 60,49) ressortent en tête. Pour les PM2.5, des épisodes extrêmes documentés dans les CSV bruts
+EPA atteignent 556,7~$\mu$g/m$^3$ (AQI 961, Tulare CA, 14/09/2021) et 330,4~$\mu$g/m$^3$ (AQI 510, Lane OR,
+19/10/2022). Ces résultats sont complétés par une carte interactive Folium
+(\texttt{report/air\_quality/collective\_figures/carte\_qualite\_air.html}) positionnant chaque comté aux
+coordonnées moyennes calculées par MapReduce avec filtrage par polluant et année.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{air_quality/collective_figures/top15_ozone_2023_mean_aqi.png}
+    \caption{Top 15 comtés - Ozone (AQI moyen 2023).}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{air_quality/collective_figures/top15_pm25_2023_mean_aqi.png}
+    \caption{Top 15 comtés - PM2.5 (AQI moyen 2023).}
+  \end{subfigure}
+  \caption{Zones géographiques les plus exposées en 2023 (classements \texttt{AirQualityTopZonesJob}).}
+  \label{fig:air_top}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{air_quality/collective_figures/04_jours_critiques_100.png}
+    \caption{Jours-comtés critiques AQI $>$ 100.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{air_quality/collective_figures/04_jours_critiques_150.png}
+    \caption{Jours-comtés critiques AQI $>$ 150.}
+  \end{subfigure}
+  \caption{Nombre annuel de jours-comtés dépassant les seuils sanitaires AQI 100 et 150 (2021-2023).}
+  \label{fig:air_seuils}
+\end{figure}
+
+% =====================================================================
+% CHAPITRE 4 : EMISSIONS DE GES ET CLIMAT
+% =====================================================================
+\chapter[Émissions de GES et Climat]{Étude des Émissions de GES et Impact Climatique (OWID + FAOSTAT)}
+
+Cette section présente la contribution de \textbf{Mathieu PHOULCHAND} portant sur l'analyse mondiale des
+émissions de gaz à effet de serre et leur lien quantitatif avec le réchauffement climatique.
+
+\section{Architecture MapReduce des trois jobs d'analyse}
+
+À partir des sorties normalisées \texttt{owid\_clean/} (48 306 lignes, 223 pays) et \texttt{fao\_clean/}
+(172 211 observations mensuelles), trois programmes MapReduce Java ont été développés :
+\begin{enumerate}
+  \item \textbf{\texttt{GhgBySourceJob}} : associe chaque code ISO-3 à sa grande région via
+        \texttt{RegionMapper} et agrège en une seule passe les six sources de CO$_2$ (\texttt{coal},
+        \texttt{oil}, \texttt{gas}, \texttt{cement}, \texttt{flaring}, \texttt{land\_use\_change}) selon
+        quatre granularités (\texttt{WORLD\_YEAR}, \texttt{WORLD\_DECADE}, \texttt{REGION\_YEAR},
+        \texttt{REGION\_DECADE}). Un \texttt{SourceStatsWritable} binaire permet une pré-agrégation par
+        Combiner réduisant le shuffle de \textbf{99,01~\%} (139 844 à 1 382 enregistrements).
+  \item \textbf{\texttt{GhgTopEmittersJob}} (chaîne en 2 phases) : la Phase 1 agrège par pays le cumul
+        historique (1750-2025) et les indicateurs de l'année complète de référence (\texttt{2024}, 2025 ne
+        disposant pas encore de \texttt{total\_ghg}, CH$_4$ et N$_2$O), ainsi que la série annuelle mondiale
+        des gaz (CO$_2$, CH$_4$, N$_2$O, Total GES), avec un Combiner réduisant le shuffle de
+        \textbf{99,42~\%} (86 039 à 499 enregistrements). La Phase 2 produit les quatre classements Top-N
+        triés (\texttt{TOP\_CUMULATIVE\_CO2}, \texttt{TOP\_RECENT\_CO2}, \texttt{TOP\_RECENT\_GHG},
+        \texttt{TOP\_PER\_CAPITA\_CO2}).
+  \item \textbf{\texttt{GhgTempCorrelationJob}} (chaîne en 2 phases) : la Phase 1 réalise une
+        \textbf{jointure Reduce-Side} via \texttt{MultipleInputs} sur la clé composite $(\text{pays},
+        \text{année})$ entre \texttt{owid\_clean/} et \texttt{fao\_clean/}, ainsi que sur la clé globale
+        $(\text{World}, \text{année})$. Un Combiner dédié pré-agrège les 12 mois FAOSTAT par pays-année et
+        les ~220 pays OWID pour \texttt{World}, réduisant le shuffle de \textbf{76,53~\%} (268 823 à 63 092
+        enregistrements). La Phase 2 calcule pour chaque entité disposant d'au moins 20 années jointes les
+        coefficients de corrélation de Pearson $r$ et $R^2$ (CO$_2$ annuel, CO$_2$ cumulé depuis 1961,
+        Total GES), la pente de réchauffement ($^\circ$C / Gt CO$_2$) et l'écart thermique moyen entre
+        1961-1990 et 2015-2024.
+\end{enumerate}
+
+\section{Principales sources d'émissions mondiales et régionales}
+
+L'agrégation par décennie (tableau~\ref{tab:sources_dec}) et la série annuelle 1960-2024
+(figure~\ref{fig:ghg_sources}) révèlent une triple transition énergétique mondiale. Dans les années 1960,
+le \textbf{changement d'affectation des sols (LUC)} représentait encore la première source mondiale
+(67,6 Gt sur la décennie), devant le charbon (52,1 Gt) et le pétrole (40,9 Gt). Dès les années 1970 et
+jusqu'à la fin des années 1990, le \textbf{pétrole} prend la première place (75,4 à 88,8 Gt/décennie).
+À partir des années 2000, le \textbf{charbon} redevient largement dominant (111,7 Gt dans les années 2000,
+puis \textbf{146,1 Gt} dans les années 2010), tandis que le gaz naturel progresse régulièrement (de 12,2 Gt
+dans les années 1960 à 67,7 Gt dans les années 2010) et que le ciment est multiplié par presque sept. En
+2024, les émissions mondiales cumulées des pays atteignent \textbf{41,3 Gt CO$_2$} (dont 37,0 Gt de sources
+fossiles et ciment, et 4,3 Gt liées à l'usage des sols).
+
+\begin{table}[H]
+  \centering
+  \caption{Émissions mondiales cumulées de CO$_2$ par source et par décennie (Gt CO$_2$, sortie \texttt{GhgBySourceJob}).}
+  \label{tab:sources_dec}
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{l r r r r r r r l}
+    \toprule
+    \textbf{Décennie} & \textbf{Charbon} & \textbf{Pétrole} & \textbf{Gaz} & \textbf{Ciment} & \textbf{Torch.} & \textbf{LUC} & \textbf{Total} & \textbf{Dominante} \\
+    \midrule
+    1960s & 52,06 & 40,90 & 12,16 & 2,10 & 1,38 & 67,60 & 176,21 & Usage des sols \\
+    1970s & 60,57 & 75,42 & 22,31 & 3,46 & 3,60 & 61,58 & 226,94 & Pétrole \\
+    1980s & 78,39 & 80,32 & 30,29 & 4,35 & 2,04 & 60,01 & 255,40 & Pétrole \\
+    1990s & 86,78 & 88,80 & 41,56 & 5,89 & 3,00 & 65,75 & 291,79 & Pétrole \\
+    2000s & 111,73 & 98,66 & 52,92 & 9,41 & 3,38 & 60,65 & 336,76 & Charbon \\
+    2010s & 146,12 & 106,64 & 67,70 & 14,43 & 4,12 & 59,95 & 398,95 & Charbon \\
+    2020s (6 ans) & 91,16 & 66,45 & 46,92 & 9,37 & 2,62 & 26,67 & 243,18 & Charbon \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{ghg_climate/figures/01_emissions_par_source_aire_empilee.png}
+  \caption{Évolution mondiale des émissions annuelles de CO$_2$ par source de 1960 à 2024 (aire empilée).}
+  \label{fig:ghg_sources}
+\end{figure}
+
+La désagrégation régionale (figure~\ref{fig:ghg_regions}) éclaire les moteurs de cette évolution :
+l'\textbf{Asie} concentre l'essentiel de la hausse mondiale depuis 2000 (passant d'environ 4,2 Gt/an dans
+les années 1960 à plus de 22 Gt/an dans les années 2020, dominée par le charbon), alors que l'\textbf{Europe}
+(pic dans les années 1980 à 8,1 Gt/an, repliée à 5,2 Gt/an dans les années 2020) et l'\textbf{Amérique du
+Nord} (pic dans les années 2000 à 7,4 Gt/an, repliée à 6,2 Gt/an) ont amorcé une décroissance du charbon au
+profit du gaz et d'autres sources. En \textbf{Afrique} et en \textbf{Amérique du Sud}, l'usage des sols
+(déforestation et agriculture) reste la composante majoritaire.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{ghg_climate/figures/02_emissions_par_source_regions_decennies.png}
+  \caption{Émissions moyennes annuelles de CO$_2$ par source et grande région géographique (1960s-2020s).}
+  \label{fig:ghg_regions}
+\end{figure}
+
+\section{Principaux pays émetteurs et évolution des gaz (\texorpdfstring{CO$_2$, CH$_4$, N$_2$O}{CO2, CH4, N2O})}
+
+L'analyse des classements produits par \texttt{GhgTopEmittersJob} (tableau~\ref{tab:top_emitters} et
+figure~\ref{fig:ghg_top}) démontre que la hiérarchie des pays change profondement selon l'indicateur retenu :
+\begin{itemize}
+  \item \textbf{Émissions annuelles récentes (2024)} : la \textbf{Chine} (12,40 Gt CO$_2$, 14,11 Gt GES)
+        devance largement les \textbf{États-Unis} (4,91 Gt CO$_2$) et l'\textbf{Inde} (3,18 Gt CO$_2$). À
+        eux trois, ces pays représentent plus de la moitié des émissions mondiales de CO$_2$.
+  \item \textbf{Responsabilité historique cumulée (1750-2025)} : les \textbf{États-Unis} restent premiers
+        (439,3 Gt CO$_2$), devant la Chine (298,5 Gt), la Russie (123,6 Gt), l'Allemagne (96,1 Gt) et le
+        Royaume-Uni (80,7 Gt).
+  \item \textbf{Intensité par habitant (2024)} : le classement est dominé par des économies productrices
+        d'hydrocarbures ou très énergétivores (\textbf{Qatar} 33,2 t/hab, Bahreïn 24,5, Brunei 23,7, Koweït
+        22,6, Trinité-et-Tobago 21,0, Émirats arabes unis 20,4, Arabie saoudite 18,6, Australie 14,4),
+        tandis que l'Inde reste à 2,19 t/hab.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Top 5 des pays émetteurs selon les trois critères d'analyse (sortie \texttt{GhgTopEmittersJob}).}
+  \label{tab:top_emitters}
+  \small
+  \begin{tabular}{c l r l r l r}
+    \toprule
+    \textbf{Rang} & \textbf{CO$_2$ annuel 2024} & \textbf{Gt} & \textbf{CO$_2$ cumulé} & \textbf{Gt} & \textbf{CO$_2$/hab. 2024} & \textbf{t/hab.} \\
+    \midrule
+    1 & Chine & 12,40 & États-Unis & 439,34 & Qatar & 33,21 \\
+    2 & États-Unis & 4,91 & Chine & 298,48 & Bahreïn & 24,48 \\
+    3 & Inde & 3,18 & Russie & 123,57 & Brunei & 23,66 \\
+    4 & Russie & 1,79 & Allemagne & 96,10 & Koweït & 22,58 \\
+    5 & Japon & 0,97 & Royaume-Uni & 80,66 & Trinité-et-Tobago & 20,96 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\textwidth]{ghg_climate/figures/03_top10_emetteurs_total_vs_habitant.png}
+  \caption{Comparaison des Top 10 pays émetteurs : volume annuel 2024, cumul historique et intensité par habitant.}
+  \label{fig:ghg_top}
+\end{figure}
+
+En complément du CO$_2$, la figure~\ref{fig:ghg_gases} retrace l'évolution conjointe de tous les gaz à effet
+de serre de 1960 à 2024 : les émissions mondiales totales de GES passent de 22,9 Gt eq.~CO$_2$ en 1960 à
+\textbf{54,4 Gt eq.~CO$_2$} en 2024. Le CO$_2$ fossile et industriel (37,5 Gt en 2024) explique la plus
+forte accélération, mais le \textbf{méthane} (CH$_4$, 9,5 Gt eq.~CO$_2$) et le \textbf{protoxyde d'azote}
+(N$_2$O, 2,9 Gt eq.~CO$_2$) progressent également de façon continue sans inflexion structurelle.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{ghg_climate/figures/04_evolution_gaz_co2_ch4_n2o.png}
+  \caption{Évolution mondiale des émissions de CO$_2$, CH$_4$, N$_2$O et Total GES (1960-2024).}
+  \label{fig:ghg_gases}
+\end{figure}
+
+\section{Jointure GES x anomalies de température et corrélation climatique}
+
+La jointure MapReduce \texttt{GhgTempCorrelationJob} apparie \textbf{12 845 couples (pays, année)} sur
+\textbf{218 pays} et l'intégralité des \textbf{65 années mondiales (1961-2025)}, permettant de calculer
+217 profils de corrélation complets (Monde + 216 pays ayant au moins 20 années communes).
+
+\begin{keybox}{Résultat central de la jointure OWID x FAOSTAT (1961-2025)}
+  À l'échelle mondiale, l'anomalie de température terrestre FAOSTAT est très fortement corrélée aux
+  émissions cumulées de CO$_2$ depuis 1961 : \textbf{$r = 0{,}9484$} (\textbf{$R^2 = 0{,}8995$}), avec une
+  pente empirique de \textbf{+1,27~$^\circ$C pour 1 000 Gt de CO$_2$ émises}. La corrélation atteint
+  $r = 0{,}9229$ avec le CO$_2$ annuel et $r = 0{,}9124$ avec le Total GES. La hausse moyenne de température
+  terrestre entre 1961-1990 (+0,12~$^\circ$C) et 2015-2024 (+1,56~$^\circ$C) s'établit à
+  \textbf{+1,45~$^\circ$C}.
+\end{keybox}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\textwidth]{ghg_climate/figures/05_correlation_ges_temperature_mondiale.png}
+  \caption{Évolution conjointe et relation linéaire entre CO$_2$ cumulé (OWID) et anomalie thermique terrestre mondiale (FAOSTAT, 1961-2024).}
+  \label{fig:ghg_corr_world}
+\end{figure}
+
+L'analyse par pays (tableau~\ref{tab:corr_pays} et figure~\ref{fig:ghg_corr_pays}) met en lumière un
+phénomène physique fondamental : les pays européens comme l'\textbf{Allemagne} (+2,05~$^\circ$C), la
+\textbf{France} (+1,92~$^\circ$C) et le \textbf{Royaume-Uni} (+1,24~$^\circ$C) affichent des corrélations
+\textit{négatives} entre leurs émissions annuelles nationales et leur température locale ($r = -0{,}74$ à
+$-0{,}66$), car leurs émissions nationales décroissent depuis les années 1980. Pourtant, leur réchauffement
+figure parmi les plus élevés du globe, et la corrélation avec les émissions \textit{cumulées} redevient
+fortement positive ($r = +0{,}77$ à $+0{,}82$). Cela confirme empiriquement que le climat local répond au
+\textbf{stock mondial cumulé de GES} dans l'atmosphère et non aux seules émissions territoriales annuelles.
+
+\begin{table}[H]
+  \centering
+  \caption{Corrélations de Pearson et réchauffement mesuré pour le Monde et neuf grands pays (1961-2025).}
+  \label{tab:corr_pays}
+  \footnotesize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{l c r r r r r}
+    \toprule
+    \textbf{Entité} & \textbf{Ans} & \textbf{$r$ (CO$_2$ ann.)} & \textbf{$r$ (CO$_2$ cum.)} & \textbf{$R^2$ (cum.)} & \textbf{$\bar{T}$ 2015-2024 ($^\circ$C)} & \textbf{$\Delta T$ ($^\circ$C)} \\
+    \midrule
+    \textbf{Monde} & 65 & \textbf{0,9229} & \textbf{0,9484} & \textbf{0,8995} & \textbf{+1,56} & \textbf{+1,45} \\
+    Allemagne & 65 & -0,7392 & 0,7736 & 0,5985 & +2,19 & +2,05 \\
+    France & 65 & -0,6573 & 0,8193 & 0,6713 & +2,06 & +1,92 \\
+    Canada & 65 & 0,6185 & 0,7254 & 0,5262 & +1,85 & +1,70 \\
+    Chine & 65 & 0,8770 & 0,8900 & 0,7921 & +1,66 & +1,55 \\
+    États-Unis & 65 & 0,5600 & 0,8316 & 0,6915 & +1,43 & +1,35 \\
+    Brésil & 65 & 0,9003 & 0,9107 & 0,8293 & +1,46 & +1,33 \\
+    Japon & 65 & 0,3883 & 0,7800 & 0,6085 & +1,32 & +1,33 \\
+    Royaume-Uni & 65 & -0,6868 & 0,7758 & 0,6019 & +1,26 & +1,24 \\
+    Inde & 65 & 0,8134 & 0,8021 & 0,6434 & +0,94 & +0,91 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{ghg_climate/figures/06_anomalies_temperature_top_pays.png}
+  \caption{Réchauffement observé (2015-2024 vs 1961-1990) et comparaison des corrélations CO$_2$ annuel vs cumulé.}
+  \label{fig:ghg_corr_pays}
+\end{figure}
+
+% =====================================================================
+% CHAPITRE 5 : EVALUATION DES PERFORMANCES ET INTEGRATION
+% =====================================================================
+\chapter[Évaluation des Performances]{Évaluation des Performances et Intégration Complète}
+
+L'évaluation expérimentale combine la campagne officielle YARN/HDFS menée par \textbf{Orlane DRAGIN}
+(\texttt{scripts/benchmark.sh}), les benchmarks locaux d'\textbf{AirQualityByZoneJob} menés par
+\textbf{Matthias COUDOUX}, et les mesures de réduction de shuffle sur les jobs GES de \textbf{Mathieu
+PHOULCHAND}.
+
+\section{Matrice complète de benchmarks YARN sur \texttt{EpaCleanJob}}
+
+La matrice complète de \textbf{18 exécutions} (3 volumes : \texttt{v200} = 0,19 Go, \texttt{v1g} = 1,08 Go,
+\texttt{v4g} = 4,25 Go ; 2 modes Combiner : off/on ; 3 nombres de reducers : 1, 2, 4) a été exécutée
+séquentiellement sur le cluster Docker HDFS/YARN avec 0 échec et des compteurs strictement identiques pour
+chaque échelon.
+
+\begin{table}[H]
+  \centering
+  \caption{Résultats complets des 18 exécutions YARN sur \texttt{EpaCleanJob} (machine de référence, 05/12/2026).}
+  \label{tab:bench_18}
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{l c c r r r r r}
+    \toprule
+    \textbf{Échelon} & \textbf{Red.} & \textbf{Comb.} & \textbf{Durée (s)} & \textbf{CPU (s)} & \textbf{YARN MB-s} & \textbf{vcore-s} & \textbf{Pic mém. (Go)} \\
+    \midrule
+    v200 (0,19 Go) & 1 & off & 27 & 17,2 & 72 323 & 41 & 0,38 \\
+    v200 & 1 & on & 27 & 16,9 & 71 741 & 40 & 0,34 \\
+    v200 & 2 & off & 28 & 18,9 & 85 022 & 45 & 0,35 \\
+    v200 & 2 & on & 28 & 18,7 & 81 826 & 44 & 0,29 \\
+    v200 & 4 & off & 33 & 22,0 & 105 967 & 55 & 0,28 \\
+    v200 & 4 & on & 35 & 22,4 & 109 413 & 59 & 0,27 \\
+    \midrule
+    v1g (1,08 Go) & 1 & off & 76 & 104,0 & 266 104 & 166 & 1,09 \\
+    v1g & 1 & on & 72 & 102,8 & 249 805 & 157 & 0,91 \\
+    v1g & 2 & off & 80 & 96,8 & 275 776 & 169 & 0,85 \\
+    v1g & 2 & on & 80 & 109,7 & 278 109 & 170 & 0,72 \\
+    v1g & 4 & off & 84 & 102,7 & 292 405 & 174 & 0,66 \\
+    v1g & 4 & on & 86 & 114,0 & 303 201 & 181 & 0,55 \\
+    \midrule
+    v4g (4,25 Go) & 1 & off & 211 & 322,0 & 788 221 & 495 & 1,54 \\
+    v4g & 1 & on & \textbf{195} & 318,8 & \textbf{717 240} & \textbf{462} & 1,30 \\
+    v4g & 2 & off & 207 & 324,9 & 765 732 & 489 & 1,43 \\
+    v4g & 2 & on & 205 & 328,3 & 750 930 & 481 & 1,07 \\
+    v4g & 4 & off & 220 & 319,8 & 831 420 & 521 & 0,93 \\
+    v4g & 4 & on & 210 & 331,9 & 789 281 & 498 & \textbf{0,91} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Les trois leviers expérimentaux (figures~\ref{fig:bench_epa1} et~\ref{fig:bench_epa2}) dégagent des
+enseignements nets :
+\begin{enumerate}
+  \item \textbf{Passage à l'échelle en volume} : le débit utile passe de \textbf{7,1 Mo/s} sur 0,19 Go à
+        \textbf{14,2 Mo/s} sur 1,08 Go puis \textbf{20,2 Mo/s} sur 4,25 Go (x22,4 de volume pour seulement
+        x7,8 de durée). Les coûts fixes d'initialisation YARN/JVM ($\approx 20$ à 25 s) sont amortis, ce
+        qui donne une croissance \textbf{sous-linéaire} de la durée.
+  \item \textbf{Effet du Combiner sur \texttt{EpaCleanJob}} : sur \texttt{v1g} (1 reducer), les
+        enregistrements pré-shuffle passent de 2 997 162 à 2 323 252 (\textbf{-22,5~\%}), les octets de
+        shuffle de 343,1 à 266,9 Mo (\textbf{-22~\%}), les MB-seconds YARN de -6~\% et le pic mémoire reduce
+        de \textbf{-17~\%} (1,09 à 0,91 Go). Sur \texttt{v4g}, la durée diminue de 211 à 195 s (-7,6~\%) et
+        les MB-seconds YARN de -9,0~\%. La clé composite étant déjà très sélective (2 à 3 observations par
+        clé), le bénéfice porte surtout sur l'empreinte mémoire et réseau.
+  \item \textbf{Nombre de reducers sur mono-nœud} : avec 2 vcores alloués au NodeManager unique, passer à
+        2 ou 4 reducers n'apporte pas de parallélisme physique supplémentaire mais multiplié les tris et
+        allocations de conteneurs (ex. \texttt{v1g} : 72-76 s à 1 reducer contre 84-86 s à 4 reducers). En
+        revanche, la charge mémoire par reducer diminue nettement (1,54 Go à 0,91 Go sur \texttt{v4g}).
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.48\textwidth}
+    \includegraphics[width=\textwidth]{epa_pipeline/figures/01_echelle_volume.png}
+    \caption{Passage à l'échelle : durée et débit (Mo/s).}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.48\textwidth}
+    \includegraphics[width=\textwidth]{epa_pipeline/figures/03_impact_reducers.png}
+    \caption{Impact du nombre de reducers sur mono-nœud.}
+  \end{subfigure}
+  \caption{Passage à l'échelle et influence du nombre de reducers sur \texttt{EpaCleanJob} (YARN).}
+  \label{fig:bench_epa1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{epa_pipeline/figures/02_effet_combiner.png}
+  \caption{Effet du Combiner sur la durée et la consommation YARN (MB-seconds) de \texttt{EpaCleanJob}.}
+  \label{fig:bench_epa2}
+\end{figure}
+
+\section{Comparaison transverse du Combiner sur l'ensemble des jobs}
+
+La mise en regard des trois axes met en évidence le lien direct entre \textbf{taux d'agrégation des clés}
+et \textbf{gain du Combiner} (tableau~\ref{tab:combiner_all} et figure~\ref{fig:bench_air}). Sur
+\texttt{AirQualityByZoneJob} (18 exécutions locales, 3 répétitions par configuration sur 2,5 millions
+d'observations), le Combiner réduit le volume de shuffle de \textbf{247,8 Mo à 415 Ko (-99,83~\%)} et
+accélère le job de \textbf{20,8~\% à 27,9~\%} (facteur x1,26 à x1,39), avec équivalence numérique validée
+sur les 18 runs à $10^{-6}$ près. De façon analogue, les jobs GES atteignent -76,53~\% à -99,42~\% de
+réduction d'enregistrements transmis aux reducers tout en garantissant des sorties bit à bit identiques.
+
+\begin{table}[H]
+  \centering
+  \caption{Réduction du trafic pré-shuffle par le Combiner selon la sélectivité des clés.}
+  \label{tab:combiner_all}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{L r r r l}
+    \toprule
+    \textbf{Job MapReduce} & \textbf{Avant} & \textbf{Après} & \textbf{Réduction} & \textbf{Déterminisme} \\
+    \midrule
+    \texttt{EpaCleanJob} (v1g, clé fine site+date) & 2 997 162 & 2 323 252 & -22,50 \% & MD5 identique \\
+    \texttt{GhgTempCorrelationJob} (Phase 1) & 268 823 & 63 092 & -76,53 \% & Identique bit à bit \\
+    \texttt{GhgBySourceJob} & 139 844 & 1 382 & -99,01 \% & Identique bit à bit \\
+    \texttt{GhgTopEmittersJob} (Phase 1) & 86 039 & 499 & -99,42 \% & Identique bit à bit \\
+    \texttt{AirQualityByZoneJob} (2021-2023) & 2 505 611 & 4 200 & \textbf{-99,83 \%} & Validé 18/18 ($10^{-6}$) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.48\textwidth}
+    \includegraphics[width=\textwidth]{air_quality/figures/benchmark_temps.png}
+    \caption{Temps moyen d'exécution (\texttt{AirQualityByZoneJob}).}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.48\textwidth}
+    \includegraphics[width=\textwidth]{air_quality/figures/benchmark_shuffle.png}
+    \caption{Réduction du volume de shuffle (-99,83 \%).}
+  \end{subfigure}
+  \caption{Benchmarks de \texttt{AirQualityByZoneJob} (1, 2 et 4 reducers, avec et sans Combiner).}
+  \label{fig:bench_air}
+\end{figure}
+
+\section{Validation d'intégration de bout en bout sur le cluster YARN}
+
+L'ensemble des neuf jobs compilés dans \texttt{target/tp-bigdata.jar} a été exécuté et validé de bout en
+bout sur le même cluster Docker YARN via le harnais unifié \texttt{scripts/benchmark.sh} :
+
+\begin{table}[H]
+  \centering
+  \caption{Bilan de l'intégration complète sur le cluster Hadoop YARN de référence (0 échec).}
+  \label{tab:integration}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{l l r L}
+    \toprule
+    \textbf{Chaîne} & \textbf{Jobs exécutés} & \textbf{Durée} & \textbf{Volume / Contrôle} \\
+    \midrule
+    Prétraitement EPA & \texttt{EpaCleanJob} (32 CSV, 4,25 Go) & 227 s & 8 293 256 obs. propres (571 Mo) \\
+    Qualité de l'air & \texttt{ByZone} (43 s) $\rightarrow$ \texttt{TopZones} (20 s) & 63 s & 14 538 zones-années, 0 perte \\
+    Qualité de l'air & \texttt{Daily} (72 s) $\rightarrow$ \texttt{Temporal} (46 s) & 118 s & 412 Mo journalier, 16,9 Mo temporel \\
+    GES \& Climat & \texttt{GhgClimateClean} + 3 jobs d'analyse & 155 s & 48 306 OWID, 172 211 FAO, 217 corr. \\
+    \midrule
+    \textbf{Total intégré} & \textbf{9 jobs MapReduce (1 JAR unique)} & \textbf{563 s} & \textbf{Code retour 0 sur toute la chaîne} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% =====================================================================
+% CHAPITRE 6 : SYNTHESE CROISEE, LIMITES ET CONCLUSION
+% =====================================================================
+\chapter[Synthèse et Conclusion]{Synthèse Croisée, Limites et Conclusion}
+
+\section{Synthèse croisée : pollution locale et changement climatique}
+
+Le croisement des deux axes environnementaux met en évidence une complémentarité scientifique forte :
+\begin{itemize}
+  \item \textbf{Des sources communes mais des échelles temporelles opposées} : la combustion des énergies
+        fossiles (charbon, pétrole, transports et industrie), qui représente en 2024 plus de 37 Gt de CO$_2$
+        au niveau mondial, est également un moteur majeur des précurseurs de l'ozone et des particules PM2.5.
+        Toutefois, l'ozone et les PM2.5 provoquent des pics sanitaires immédiats et localisés (saisonnalité
+        marquée, dépassements AQI $>$ 150 dans l'Ouest américain), alors que les GES s'accumulent sur
+        plusieurs décennies et pilotent un réchauffement planétaire linéaire en fonction du stock cumulé
+        ($r = 0{,}948$).
+  \item \textbf{Effets de rétroaction climat vers qualité de l'air} : la hausse des températures terrestres
+        (+1,35~$^\circ$C aux États-Unis et +1,70~$^\circ$C au Canada entre 1961-1990 et 2015-2024) favorise
+        à la fois la formation photochimique estivale de l'ozone et la fréquence des grands feux de forêt,
+        phénomène compatible avec la forte hausse des jours-comtés critiques PM2.5 observée en 2023 (+286~\%
+        pour AQI $>$ 150).
+  \item \textbf{Co-bénéfices des politiques de décarbonation} : réduire la consommation de charbon et de
+        pétrole agit simultanément sur la trajectoire climatique mondiale à long terme et sur la réduction
+        rapide des épisodes de pollution atmosphérique locale.
+\end{itemize}
+
+\section{Limites méthodologiques et perspectives}
+
+Plusieurs limites doivent être soulignées par rigueur scientifique :
+\begin{itemize}
+  \item \textbf{Infrastructure mono-nœud} : le cluster Docker s'exécute sur une seule machine physique
+        (4 Go / 2 vcores YARN), ce qui permet de mesurer l'amortissement des coûts fixes et l'effet mémoire
+        du Combiner, mais ne permet pas de mesurer le gain réel du parallélisme réseau multi-nœuds lors de
+        l'augmentation du nombre de reducers.
+  \item \textbf{Couverture spatiale et pondération EPA} : les stations de surveillance EPA ne sont pas
+        réparties uniformement ; les moyennes d'AQI sont pondérées par nombre d'observations et non par
+        population exposée. Les visualisations détaillées de qualité de l'air couvrent Ozone et PM2.5 sur
+        2021-2023 (le pipeline plein volume 2018-2025 sur les 4 polluants ayant été validé en intégration).
+  \item \textbf{Complétude temporelle GES et causalité} : les données OWID 2025 ne comportent pas encore
+        CH$_4$, N$_2$O et Total GES (d'où le choix de 2024 comme année de référence complète). Les
+        corrélations de Pearson mesurent une covariation statistique cohérente avec la physique du climat,
+        mais n'isolent pas les facteurs naturels de variabilité interannuelle (ex. El Niño).
+\end{itemize}
+
+En perspective, ce socle peut être étendu vers (1) un déploiement sur un cluster multi-nœuds réel pour
+exploiter pleinement plusieurs reducers et les données horaires EPA (plusieurs dizaines de gigaoctets),
+(2) l'intégration de données météorologiques et de foyers d'incendies pour expliquer finement les pics de
+PM2.5, et (3) une comparaison avec Apache Spark pour les traitements itératifs ou exploratoires.
+
+\section{Conclusion générale}
+
+Ce projet a permis de concevoir, implémenter et valider de bout en bout une plateforme Big Data
+reproductible sous Apache Hadoop MapReduce répondant aux six objectifs du Sujet 2. L'architecture repose
+sur un contrat TSV partagé, un artefact Maven unique regroupant neuf jobs MapReduce Java, un harnais de
+benchmarks unifié et des chaînes de visualisations reproductibles.
+
+Sur le plan environnemental, l'étude chiffre précisément le nettoyage de 11,66 millions de mesures EPA
+(8,29 millions d'observations valides, 28,5~\% de doublons éliminés), caractérise les zones critiques et
+la saisonnalité de l'ozone et des PM2.5 aux États-Unis, identifie le charbon comme première source mondiale
+de CO$_2$ depuis les années 2000, et établit une corrélation de $r = 0{,}9484$ ($R^2 = 0{,}8995$) entre
+émissions cumulées de CO$_2$ et réchauffement terrestre (+1,45~$^\circ$C) sur 1961-2025. Sur le plan
+système, les 36 campagnes de benchmarks confirment le passage à l'échelle sous-linéaire de Hadoop, le
+déterminisme des traitements et l'impact déterminant du Combiner sur la réduction du trafic de shuffle
+(jusqu'à -99,83~\%).
+
+\end{document}
