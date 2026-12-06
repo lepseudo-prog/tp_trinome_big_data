@@ -248,8 +248,8 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
 - [x] **J8–J10 — Squelette du rapport & Intégration**
   - Préparer la trame du rapport (LaTeX / Markdown / Word : intro, présentation des sources, mise en forme globale) et intégrer les premiers résultats GES/Climat.
   - Fournir ses JARs à l'Orlane DRAGIN pour les benchmarks.
-- [ ] **J11–J12 — Rédaction & Livraison finale**
-  - Rédiger la section *Émissions de GES & Climat*, la synthèse croisée / conclusion, relecture finale et packaging des livrables (rapport PDF + codes sources propres) avant le **05/12/2026**.
+- [x] **J11–J12 — Rédaction & Livraison finale**
+  - Rédiger la section *Émissions de GES & Climat*, la synthèse croisée / conclusion, relecture finale et packaging des livrables (rapport PDF `report/rapport_final.pdf` + source LaTeX `report/rapport_final.tex` + codes sources propres) avant le **05/12/2026**.
 
 ---
 

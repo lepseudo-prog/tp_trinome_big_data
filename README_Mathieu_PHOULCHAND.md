@@ -1,13 +1,13 @@
 # Mathieu PHOULCHAND - Emissions de GES & Climat (OWID + FAOSTAT)
 
-Journal de bord et documentation technique de la contribution de Mathieu PHOULCHAND (J2 a J7).
+Journal de bord et documentation technique de la contribution de Mathieu PHOULCHAND (J2 a J12).
 Complete le `README.md` principal (contrat TSV, plan d'action, sources).
 
 ## Auteur
 
-Mathieu PHOULCHAND - Master 2 Informatique, Université des Antilles
+Mathieu PHOULCHAND - Master 2 Informatique, Universite des Antilles
 
-## 1. Perimetre couvert (J2 a J7)
+## 1. Perimetre couvert (J2 a J12)
 
 | Etape | Classe / Script | Role |
 |---|---|---|
@@ -18,7 +18,8 @@ Mathieu PHOULCHAND - Master 2 Informatique, Université des Antilles
 | J4-J6 | `bigdata.ghg.GhgTopEmittersJob` | Classements Top-N (cumule, annuel 2024, par habitant) + evolution CO2, CH4, N2O |
 | J4-J6 | `bigdata.ghg.GhgTempCorrelationJob` | Jointure Reduce-Side (`MultipleInputs`) sur `(country, year)` + correlations de Pearson |
 | J7 | `viz/ghg_plots.py` | Generation des 6 figures PNG (300 DPI) et 5 tableaux CSV dans `report/ghg_climate/figures/` |
-| Utilitaire | `scripts/benchmark.sh ghg` | Sous-commande du harnais commun : execution complete (mode YARN/HDFS ou mode local via MODE=local) |
+| J8-J10 | `scripts/benchmark.sh ghg` | Integration validee sur cluster YARN (155 s, RC=0, compteurs identiques) |
+| J11-J12 | `report/rapport_final.tex` + `report/rapport_final.pdf` | Coordination, redaction et compilation LaTeX/PDF du rapport collectif final (24 pages) |
 
 ## 2. Regles de pretraitement et ajustements de donnees
 
