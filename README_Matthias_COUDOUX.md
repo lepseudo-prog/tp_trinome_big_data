@@ -99,7 +99,7 @@ avec une tolerance pour les arrondis flottants.
 - report/air_quality/collective_figures/
   Resultats issus du nettoyage d'Orlane DRAGIN.
 
-- report/air_quality/rapport_etudiant2.pdf
+- report/air_quality/rapport_Matthias_COUDOUX.pdf
   Rapport de la contribution individuelle.
 
 ## Limites

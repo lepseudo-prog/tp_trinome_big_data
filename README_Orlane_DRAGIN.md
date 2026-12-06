@@ -127,7 +127,7 @@ Leviers benchmark : `-D mapred.reduce.tasks=1|2|4` et `-D epa.clean.combiner=tru
 
 ## 8. Rapport (J11-J12)
 
-`report/epa_pipeline/rapport_etudiant1.md` — architecture, collecte, prétraitement, intégration, évaluation des performances ; figures générées par `report/epa_pipeline/generer_figures.py` à partir des CSV de mesures (`figures/*.csv`).
+`report/epa_pipeline/rapport_Orlane_DRAGIN.md` - architecture, collecte, prétraitement, intégration, évaluation des performances ; figures générées par `report/epa_pipeline/generer_figures.py` à partir des CSV de mesures (`figures/*.csv`).
 
 ## 9. Anomalies rencontrées et corrigées (matière pour le rapport)
 
