@@ -71,14 +71,14 @@ docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob
 docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.clean.EpaCleanJob -D epa.clean.combiner=true /epa/raw /epa/out_comb
 ```
 
-### Étape 6 — Chaîne qualité de l'air (jobs de l'Étudiant 2)
+### Étape 6 — Chaîne qualité de l'air (jobs de Matthias COUDOUX)
 
-Le jar unique embarque aussi les jobs d'analyse d'Étudiant 2. Deux chaînes partent de la sortie du prétraitement :
+Le jar unique embarque aussi les jobs d'analyse de Matthias COUDOUX. Deux chaînes partent de la sortie du prétraitement :
 
 ```bash
 # chaîne complète automatisée (4 jobs chronométrés + CSV de résultats déposé dans HDFS)
-docker cp scripts/air_integration.sh tp-namenode:/tmp/air_integration.sh
-docker exec -e ENTREE=/epa/epa_clean tp-namenode bash /tmp/air_integration.sh
+docker cp scripts/benchmark.sh tp-namenode:/tmp/benchmark.sh
+docker exec -e ENTREE=/epa/epa_clean tp-namenode bash /tmp/benchmark.sh air
 
 # ou job par job (deux chaînes possibles) :
 docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.air.AirQualityByZoneJob /epa/epa_clean /epa/air/zone
@@ -87,17 +87,36 @@ docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.air.AirQualityDai
 docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.air.AirQualityTemporalJob /epa/air/daily /epa/air/temporal
 ```
 
-Chaînes attendues : `ByZone → TopZones` et `Daily → Temporal` (le job Temporal attend une **date** en 4ᵉ colonne, pas une année). Les visualisations correspondantes sont dans `report/air_quality/` (Étudiant 2).
+Chaînes attendues : `ByZone → TopZones` et `Daily → Temporal` (le job Temporal attend une **date** en 4ᵉ colonne, pas une année). Les visualisations correspondantes sont dans `report/air_quality/` (Matthias COUDOUX).
 
-### Étape 7 — Campagne de benchmarks
+### Étape 7 — Chaîne GES & climat (jobs de Mathieu PHOULCHAND)
+
+```bash
+# ingestion des données OWID + FAOSTAT (échantillons de l'étape 2, option A)
+docker exec tp-namenode hdfs dfs -mkdir -p /ghg/raw
+docker cp sample_data/owid_co2.csv tp-namenode:/tmp/owid_co2.csv
+docker cp sample_data/faostat_temperature_change.csv tp-namenode:/tmp/faostat_temperature_change.csv
+docker exec tp-namenode hdfs dfs -put -f /tmp/owid_co2.csv /tmp/faostat_temperature_change.csv /ghg/raw/
+
+# pipeline complet (prétraitement + 3 jobs d'analyse) — sous-commande ghg du harnais
+docker exec tp-namenode bash /tmp/benchmark.sh ghg
+# (variantes : MODE=local bash /tmp/benchmark.sh ghg  pour un run hors cluster ;
+#  REDUCERS=2 COMBINER=false bash /tmp/benchmark.sh ghg  pour les benchmarks)
+```
+
+Sorties : `/ghg/out/clean` (contrat `owid_clean`/`fao_clean`), `/ghg/out/by_source`, `/ghg/out/top_emitters`, `/ghg/out/correlation`. Leviers : `-D mapred.reduce.tasks`, `-D ghg.clean.combiner`, `-D ghg.combiner.enabled` - détails et compteurs dans `README_Mathieu_PHOULCHAND.md`. Figures dans `report/ghg_climate/figures/`.
+
+**Visualisations** (`viz/`, figures PNG/carte) : `pip install -r viz/requirements.txt` puis générer avec les scripts `viz/` (voir `README_Matthias_COUDOUX.md` / `README_Mathieu_PHOULCHAND.md`).
+
+### Étape 8 — Campagne de benchmarks
 
 ```bash
 docker cp scripts/benchmark.sh tp-namenode:/tmp/benchmark.sh
 docker exec tp-namenode bash /tmp/benchmark.sh --echelons v200,v1g,v4g --reducers 1,2,4 --combiner both
 ```
-Le harnais balaie la matrice (volume × Combiner × reducers) et sort un CSV de résultats (durée, compteurs, CPU, mémoire, agrégats YARN), déposé dans `HDFS:/epa/bench/resultats_bench_<horodatage>.csv`. Mesures de référence obtenues : `README_Etudiant1.md` §8.
+Le harnais balaie la matrice (volume × Combiner × reducers) et sort un CSV de résultats (durée, compteurs, CPU, mémoire, agrégats YARN), déposé dans `HDFS:/epa/bench/resultats_bench_<horodatage>.csv`. Mesures de référence obtenues : `README_Orlane_DRAGIN.md` §6.
 
-### Étape 8 — Arrêter / réinitialiser
+### Étape 9 — Arrêter / réinitialiser
 
 ```bash
 docker compose down        # arrête tout ; les données HDFS (volumes) sont conservées
@@ -108,11 +127,13 @@ docker compose down -v     # arrête et efface TOUT, données HDFS incluses
 
 | Symptôme | Solution |
 |---|---|
-| Job refusé : « output directory already exists » | changer le nom de sortie|
+| `docker compose up` ne trouve pas le daemon | Lancer Docker Desktop puis réessayer |
+| `Live datanodes: 0` ou `Total Nodes: 0` après un démarrage | `docker compose restart datanode nodemanager` (course au démarrage entre conteneurs) |
+| Job refusé : « output directory already exists » | changer le nom de sortie ou `hdfs dfs -rm -r -skipTrash <sortie>` |
 | `/tmp/tp-bigdata.jar` introuvable dans le conteneur | `/tmp` est effacé à chaque recréation de conteneurs : refaire le `docker cp` de l'étape 5 |
 | Compteurs absents de la sortie | relancer sans `tail` : la fin du flux client contient la table des compteurs |
 
-Journal détaillé (audit, choix techniques, résultats mesurés, anomalies corrigées) : `README_Etudiant1.md`.
+Journal détaillé (audit, choix techniques, résultats mesurés, anomalies corrigées) : `README_Orlane_DRAGIN.md`.
 
 ## Sources de données (sans clé API — URLs vérifiées le 23/11/2026)
 
@@ -170,7 +191,7 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
 
 ---
 
-### Étudiant 1 — Infra, Collecte massive, Prétraitement EPA & Benchmarks
+### Orlane DRAGIN — Infra, Collecte massive, Prétraitement EPA & Benchmarks
 *Responsable de la crédibilité « Big Data » (volume, nettoyage chiffré, mesure de performances).*
 
 - [x] **J1–J2 — Environnement & Collecte complète**
@@ -186,19 +207,19 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
     2. **Avec vs sans `Combiner`**
     3. **Nombre de `Reducers`** : 1, 2, 4
   - Tester le script d'abord sur `EpaCleanJob`.
-- [ ] **J8–J10 — Intégration & Campagne de benchmarks officielle**
+- [x] **J8–J10 — Intégration & Campagne de benchmarks officielle**
   - Faire tourner `EpaCleanJob` sur le gros volume complet dans HDFS.
-  - Lancer les JARs des Étudiants 2 et 3 sur la machine de référence et récolter tous les tableaux/courbes de perf.
-- [ ] **J11–J12 — Rédaction (sa partie du rapport)**
+  - Lancer les JARs des Matthias COUDOUX et Mathieu PHOULCHAND sur la machine de référence et récolter tous les tableaux/courbes de perf.
+- [x] **J11–J12 — Rédaction (sa partie du rapport)**
   - Architecture Hadoop/HDFS, pipeline de collecte/prétraitement (tableau des Counters), section complète *Évaluation des performances*.
 
 ---
 
-### Étudiant 2 — Axe Qualité de l'Air (EPA) : Jobs MapReduce & Cartographie
+### Matthias COUDOUX — Axe Qualité de l'Air (EPA) : Jobs MapReduce & Cartographie
 *100 % autonome dès J2 sur `sample_data/epa_ozone_daily_2023_sample.csv` (en appliquant le contrat TSV).*
 
 - [x] **J2 — Mini-script de pré-test local**
-  - Générer un petit `epa_clean` local depuis `sample_data/` pour ne pas attendre la fin du job de l'Étudiant 1.
+  - Générer un petit `epa_clean` local depuis `sample_data/` pour ne pas attendre la fin du job de l'Orlane DRAGIN.
 - [x] **J3–J5 — Jobs MapReduce Qualité de l'Air (Java + `Combiner`)**
   - **`AirQualityByZoneJob`** : par `(State, County, Pollutant, Year)` → moyenne, max, nombre de jours de dépassement de seuil (ex. AQI > 100 = *Unhealthy for Sensitive Groups*, AQI > 150 = *Unhealthy*) + coordonnées moyennes `(lat, lon)`.
   - **`AirQualityTopZonesJob`** : classement Top-N des zones où la qualité de l'air est la plus préoccupante (moyenne AQI, nb de pics, tendance saisonnière mois par mois).
@@ -206,14 +227,14 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
   - **Carte géographique** (Plotly / Folium) des États et stations critiques à partir des `(lat, lon)` sortis par MapReduce.
   - Graphiques : Top 15 comtés/États les plus pollués, saisonnalité (pics d'ozone en été vs PM2.5 en hiver), évolution pluriannuelle.
 - [x] **J8–J10 — Intégration**
-  - Brancher ses JARs sur les sorties `epa_clean/` multi-années générées par l'Étudiant 1 et regénérer les cartes/graphiques finaux.
+  - Brancher ses JARs sur les sorties `epa_clean/` multi-années générées par l'Orlane DRAGIN et regénérer les cartes/graphiques finaux.
 - [x] **J11–J12 — Rédaction (sa partie du rapport)**
   - Méthodologie MapReduce (schéma Map/Combine/Reduce), analyse des zones critiques, interprétation des cartes et graphiques.
 
 ---
 
-### Étudiant 3 — Axe Émissions de GES & Climat (OWID + FAOSTAT) + Coordination Rapport
-*100 % indépendant sur d'autres datasets dès le Jour 2 — zéro blocage avec les Étudiants 1 et 2.*
+### Mathieu PHOULCHAND — Axe Émissions de GES & Climat (OWID + FAOSTAT) + Coordination Rapport
+*100 % indépendant sur d'autres datasets dès le Jour 2 — zéro blocage avec les Orlane DRAGIN et Matthias COUDOUX.*
 
 - [x] **J2–J3 — Job MapReduce #1 : Prétraitement OWID + FAOSTAT (`GhgClimateCleanJob`)**
   - Nettoyer `owid_co2.csv` (filtrer entités agrégées sans `iso_code`, gérer valeurs vides, compteurs Hadoop) → `owid_clean/`.
@@ -226,44 +247,54 @@ Pour éviter que tout le monde s'attende, les jobs d'analyse lisent un format TS
   - Aire empilée des sources d'émissions (1960→2024), Top 10 émetteurs (total vs par habitant), courbe anomalies de température FAOSTAT vs émissions GES cumulées.
 - [x] **J8–J10 — Squelette du rapport & Intégration**
   - Préparer la trame du rapport (LaTeX / Markdown / Word : intro, présentation des sources, mise en forme globale) et intégrer les premiers résultats GES/Climat.
-  - Fournir ses JARs à l'Étudiant 1 pour les benchmarks.
+  - Fournir ses JARs à l'Orlane DRAGIN pour les benchmarks.
 - [ ] **J11–J12 — Rédaction & Livraison finale**
   - Rédiger la section *Émissions de GES & Climat*, la synthèse croisée / conclusion, relecture finale et packaging des livrables (rapport PDF + codes sources propres) avant le **05/12/2026**.
 
 ---
 
-## Arborescence cible du dépôt
+## Arborescence du dépôt
 
 ```
 tp_trinome_big_data/
-├── docker-compose.yml              # Hadoop local mono-machine (Étudiant 1)
-├── pom.xml                         # Projet Java Maven commun (Étudiant 1)
+├── docker-compose.yml + hadoop.env   # Hadoop local mono-machine (Orlane DRAGIN)
+├── pom.xml                           # Projet Java Maven commun — jar unique des 3 étudiants
 ├── scripts/
-│   ├── fetch_sample_data.py        # Mini-échantillon (déjà prêt)
-│   ├── fetch_full_epa.py           # Collecte gros volume EPA (Étudiant 1)
-│   └── benchmark.sh                # Campagne de perf (Étudiant 1)
+│   ├── fetch_sample_data.py          # Mini-échantillon (3 sources)
+│   ├── fetch_full_epa.py             # Collecte massive EPA (Orlane DRAGIN)
+│   ├── benchmark.sh                  # Harnais unique : epa | air | ghg | air-local | air-bench-local
+│   └── epa_tools.py                  # Outils Python Matthias COUDOUX : prepare | validate-* | diagnose-*
 ├── src/main/java/bigdata/
-│   ├── clean/                      # EpaCleanJob (E1), GhgClimateCleanJob (E3)
-│   ├── air/                        # AirQualityByZoneJob, AirQualityTopZonesJob (E2)
-│   └── ghg/                        # GhgBySourceJob, GhgTopEmittersJob, GhgTempCorrelationJob (E3)
-├── viz/                            # Scripts Python graphiques & cartes (E2, E3)
-├── report/                         # Sources du rapport + figures
-├── sample_data/                    # Local uniquement (ignoré par git)
-└── README.md
+│   ├── clean/                        # EpaCleanJob (Orlane DRAGIN), GhgClimateCleanJob (Mathieu PHOULCHAND)
+│   ├── air/                          # AirQuality{ByZone,Daily,Temporal,TopZones}Job + AirStatsWritable (Matthias COUDOUX)
+│   └── ghg/                          # Ghg{BySource,TopEmitters,TempCorrelation}Job + RegionMapper, SourceStatsWritable (Mathieu PHOULCHAND)
+├── viz/                              # air_quality_plots.py (Matthias COUDOUX), ghg_plots.py (Mathieu PHOULCHAND), benchmark_plots.py (Matthias COUDOUX) + requirements.txt
+├── report/
+│   ├── epa_pipeline/                 # Rapport Orlane DRAGIN + figures & CSV de benchmarks
+│   ├── air_quality/                  # Rapport Matthias COUDOUX + figures & carte
+│   └── ghg_climate/                  # Figures & tableaux Mathieu PHOULCHAND
+├── README.md                         # Ce fichier : guide de lancement + plan d'action
+├── README_Orlane_DRAGIN.md           # Journal détaillé Orlane DRAGIN
+├── README_Matthias_COUDOUX.md        # Journal détaillé Matthias COUDOUX
+├── README_Mathieu_PHOULCHAND.md      # Journal détaillé Mathieu PHOULCHAND
+└── sample_data/, data/, output/, logs/   # Local uniquement (ignorés par git)
 ```
 
 ## Contenu actuel
 
 - `Sujet 2 - Analyse de Données d'Environnement avec Hadoop MapReduce.pdf` — énoncé du projet
-- `docker-compose.yml` + `hadoop.env` — Hadoop/HDFS/YARN mono-machine (Étudiant 1, J1–J2)
-- `pom.xml` — projet Maven commun (hadoop-client provided, commons-csv, shade) (Étudiant 1)
+- `docker-compose.yml` + `hadoop.env` — Hadoop/HDFS/YARN mono-machine (Orlane DRAGIN, J1–J2)
+- `pom.xml` — projet Maven commun (hadoop-client provided, commons-csv, shade) (Orlane DRAGIN)
 - `scripts/fetch_sample_data.py` — collecte des données d'exemple
-- `scripts/fetch_full_epa.py` — collecte massive EPA multi-années × multi-polluants (Étudiant 1, J1–J2)
-- `scripts/benchmark.sh` — harnais de benchmarks (Étudiant 1)
-- `scripts/air_integration.sh` — chaîne d'intégration des jobs qualité de l'air (Étudiant 1, J8)
-- `src/main/java/bigdata/clean/EpaCleanJob.java` — job MapReduce de prétraitement EPA + Counters (Étudiant 1, J3–J5)
-- `src/main/java/bigdata/air/` — jobs d'analyse qualité de l'air (Étudiant 2)
-- `report/epa_pipeline/` — rapport Étudiant 1 + figures et CSV de benchmarks
-- `report/air_quality/` — rapport et figures d'Étudiant 2
-- `README_Etudiant1.md`, `README_Etudiant2.md` — journaux de bord par étudiant
+- `scripts/fetch_full_epa.py` — collecte massive EPA multi-années × multi-polluants (Orlane DRAGIN, J1–J2)
+- `scripts/benchmark.sh` — harnais unique : `epa` (benchmarks EpaCleanJob), `air` (chaîne de Matthias COUDOUX), `ghg` (chaîne de Mathieu PHOULCHAND), `air-local`/`air-bench-local` (workflow local de Matthias COUDOUX)
+- `scripts/epa_tools.py` — outils Python de Matthias COUDOUX : `prepare | validate-epa | validate-results | diagnose-benchmark | diagnose-pm25`
+- `src/main/java/bigdata/clean/EpaCleanJob.java` — job MapReduce de prétraitement EPA + Counters (Orlane DRAGIN, J3–J5)
+- `src/main/java/bigdata/air/` — jobs d'analyse qualité de l'air (Matthias COUDOUX)
+- `src/main/java/bigdata/ghg/` — jobs d'analyse GES & climat (Mathieu PHOULCHAND)
+- `report/epa_pipeline/` — rapport Orlane DRAGIN + figures et CSV de benchmarks
+- `report/air_quality/` — rapport et figures de Matthias COUDOUX
+- `report/ghg_climate/` — figures et tableaux de Mathieu PHOULCHAND
+- `README_Orlane_DRAGIN.md`, `README_Matthias_COUDOUX.md`, `README_Mathieu_PHOULCHAND.md` - journaux de bord par étudiant
+- `viz/requirements.txt` — dépendances Python des visualisations (`pip install -r viz/requirements.txt`)
 - `sample_data/`, `data/` — données locales uniquement (ignorées par git)

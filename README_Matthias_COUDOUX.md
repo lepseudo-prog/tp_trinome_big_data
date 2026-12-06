@@ -1,4 +1,4 @@
-# Etudiant 2 - Analyse de la qualite de l'air
+# Matthias COUDOUX - Analyse de la qualite de l'air
 
 ## Auteur
 
@@ -44,16 +44,16 @@ Les noms ozone et pm25 sont normalises en Ozone et PM2.5.
 ## Installation
 
     mvn clean package
-    pip install -r requirements-air.txt
+    pip install -r viz/requirements.txt
 
 ## Execution locale
 
-Apres execution du nettoyage EPA de l'etudiant 1 :
+Apres execution du nettoyage EPA d'Orlane DRAGIN :
 
     INPUT="output/integration_epa_clean" \
     OUTPUT="output/collective" \
     LOGS="logs/collective" \
-    bash scripts/run_air_quality.sh
+    bash scripts/benchmark.sh air-local
 
 Le repertoire de sortie ne doit pas deja exister.
 
@@ -97,7 +97,7 @@ avec une tolerance pour les arrondis flottants.
   Resultats et benchmarks individuels.
 
 - report/air_quality/collective_figures/
-  Resultats issus du nettoyage de l'etudiant 1.
+  Resultats issus du nettoyage d'Orlane DRAGIN.
 
 - report/air_quality/rapport_etudiant2.pdf
   Rapport de la contribution individuelle.

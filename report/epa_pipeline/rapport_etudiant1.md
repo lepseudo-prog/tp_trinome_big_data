@@ -1,8 +1,8 @@
-# Rapport Étudiant 1 — Infrastructure, collecte massive, prétraitement EPA & évaluation des performances
+# Rapport Orlane DRAGIN — Infrastructure, collecte massive, prétraitement EPA & évaluation des performances
 
 ## Auteur
 
-Orlane DRAGIN — Master 2 Informatique
+Orlane DRAGIN — Master 2 Informatique, Université des Antilles
 
 ## 1. Rôle et périmètre
 
@@ -11,10 +11,10 @@ Responsable de la crédibilité « Big Data » du projet :
 - mise en place de l'environnement Hadoop reproductible (HDFS + YARN mono-machine sous Docker) ;
 - collecte massive d'un corpus EPA (objectif du sujet : 3 à 6 Go décompressés) ;
 - job MapReduce de prétraitement `EpaCleanJob` avec compteurs ;
-- intégration des jobs de qualité de l'air de l'Étudiant 2 sur la sortie plein volume ;
+- intégration des jobs de qualité de l'air de Matthias COUDOUX sur la sortie plein volume ;
 - harnais de benchmarks et analyse des performances.
 
-Les détails d'exécution et le journal des anomalies sont tenus dans `README_Etudiant1.md`.
+Les détails d'exécution et le journal des anomalies sont tenus dans `README_Orlane_DRAGIN.md`.
 
 ## 2. Environnement et architecture
 
@@ -39,7 +39,7 @@ data/raw/epa/*.csv ──(hdfs put)──► HDFS /epa/raw        (4,25 Go, 32 f
               ┌─────────────────────────┴──────────────────────────┐
               ▼                                                    ▼
      AirQualityByZoneJob ──► TopZonesJob               AirQualityDailyJob ──► TemporalJob
-     (jobs qualité de l'air — Étudiant 2)
+     (jobs qualité de l'air — Matthias COUDOUX)
 ```
 
 ## 3. Collecte massive
@@ -85,9 +85,9 @@ Le ratio réel de décompression des zips EPA est de **×30 à ×35** (et non ×
 
 Bilan exact : VALID + DOUBLONS + ABERRANTS = TOTAL — **aucune ligne perdue**. Sortie : 571 Mo de TSV (contrat du dépôt), soit une réduction ×7,4 centrée sur l'information utile.
 
-## 5. Intégration du pipeline qualité de l'air (Étudiant 2)
+## 5. Intégration du pipeline qualité de l'air (Matthias COUDOUX)
 
-La chaîne d'Étudiant 2 a été enchaînée directement sur la sortie plein volume (`scripts/air_integration.sh`) :
+La chaîne de Matthias COUDOUX a été enchaînée directement sur la sortie plein volume (`scripts/benchmark.sh air`) :
 
 | Étape | Classe | Entrée → sortie | Durée | Sortie |
 |---|---|---|---|---|
@@ -100,11 +100,13 @@ La chaîne d'Étudiant 2 a été enchaînée directement sur la sortie plein vol
 
 La règle de résolution « préférer la ligne avec AQI renseigné » prise au niveau du prétraitement explique ce faible taux de rejet en aval : les analyses AQI partent d'observations quasi complètes.
 
+Le pipeline GES & climat de l'**Mathieu PHOULCHAND** (`scripts/benchmark.sh ghg` : `GhgClimateCleanJob` puis 3 jobs d'analyse) a également été validé sur le même cluster avec les données OWID + FAOSTAT : les compteurs de prétraitement reproduisent exactement ceux de son journal (OWID : 56 269 lues / 48 306 valides ; FAOSTAT : 172 211 lignes mensuelles valides), les 4 sorties attendues sont produites dans `/ghg/out` et la chaîne complète s'exécute en 155 s.
+
 ## 6. Évaluation des performances
 
 ### 6.1 Harnais et protocole
 
-`scripts/benchmark.sh` balaie la matrice **volume × Combiner × reducers** en exécutions strictement séquentielles et mesure : durée murale, compteurs, octets lus/écrits, temps CPU, pics mémoire map/reduce, agrégats YARN (`MB-seconds`, `vcore-seconds`). Échelons : `v200` ≈ 179 Mo (CO 2020–2022), `v1g` ≈ 1,05 Go (CO + NO2 + ozone 2018), `v4g` = corpus complet. 14 exécutions de validation, 0 échec, compteurs identiques partout.
+`scripts/benchmark.sh` balaie la matrice **volume × Combiner × reducers** en exécutions strictement séquentielles et mesure : durée murale, compteurs, octets lus/écrits, temps CPU, pics mémoire map/reduce, agrégats YARN (`MB-seconds`, `vcore-seconds`). Échelons : `v200` ≈ 179 Mo (CO 2020–2022), `v1g` ≈ 1,05 Go (CO + NO2 + ozone 2018), `v4g` = corpus complet. La **matrice complète (3 échelons × 2 modes Combiner × 3 nombres de reducers = 18 exécutions)** a été exécutée : 0 échec, compteurs strictement identiques partout.
 
 ### 6.2 Passage à l'échelle (1 reducer, sans Combiner)
 
@@ -139,7 +141,7 @@ Sur ce pseudo-cluster **mono-nœud**, 1 reducer est le plus rapide (v1g : 76 s c
 
 ## 7. Reproductibilité
 
-Procédure CLI complète (cluster, données, build, jobs, benchmarks, dépannage) dans le `README.md` principal, section **« Guide de lancement »** ; journal détaillé et anomalies corrigées dans `README_Etudiant1.md`.
+Procédure CLI complète (cluster, données, build, jobs, benchmarks, dépannage) dans le `README.md` principal, section **« Guide de lancement »** ; journal détaillé et anomalies corrigées dans `README_Orlane_DRAGIN.md`.
 
 ## 8. Conclusion
 

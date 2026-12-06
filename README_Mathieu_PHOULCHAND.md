@@ -1,6 +1,6 @@
-# Etudiant 3 - Emissions de GES & Climat (OWID + FAOSTAT)
+# Mathieu PHOULCHAND - Emissions de GES & Climat (OWID + FAOSTAT)
 
-Journal de bord et documentation technique de la contribution Etudiant 3 (J2 a J7).
+Journal de bord et documentation technique de la contribution de Mathieu PHOULCHAND (J2 a J7).
 Complete le `README.md` principal (contrat TSV, plan d'action, sources).
 
 ## Auteur
@@ -18,7 +18,7 @@ Mathieu PHOULCHAND - Master 2 Informatique, Université des Antilles
 | J4-J6 | `bigdata.ghg.GhgTopEmittersJob` | Classements Top-N (cumule, annuel 2024, par habitant) + evolution CO2, CH4, N2O |
 | J4-J6 | `bigdata.ghg.GhgTempCorrelationJob` | Jointure Reduce-Side (`MultipleInputs`) sur `(country, year)` + correlations de Pearson |
 | J7 | `viz/ghg_plots.py` | Generation des 6 figures PNG (300 DPI) et 5 tableaux CSV dans `report/ghg_climate/figures/` |
-| Utilitaire | `scripts/run_ghg_climate.sh` | Script d'execution complete (mode YARN/HDFS ou mode local) |
+| Utilitaire | `scripts/benchmark.sh ghg` | Sous-commande du harnais commun : execution complete (mode YARN/HDFS ou mode local via MODE=local) |
 
 ## 2. Regles de pretraitement et ajustements de donnees
 
@@ -36,7 +36,7 @@ Points techniques traites lors de l'audit des donnees brutes :
 3. **Valeurs negatives legitimes (puits de carbone)** : dans OWID, `land_use_change_co2` (5 766 lignes) et `total_ghg` (488 lignes) peuvent etre legitimement negatifs (absorption nette de carbone). Seules les emissions fossiles negatives sont rejetees comme outliers.
 4. **Annee de reference recente (2024)** : dans OWID, l'annee 2025 contient `co2` mais pas encore `total_ghg`, `methane` ni `nitrous_oxide`. L'annee `2024` est donc utilisee par defaut (`-D ghg.recent.year=2024`) pour disposer de tous les gaz.
 
-## 3. Commandes d'execution et options pour les benchmarks (Etudiant 1)
+## 3. Commandes d'execution et options pour les benchmarks (Orlane DRAGIN)
 
 Le JAR commun `target/tp-bigdata.jar` (compile en cible Java 8 via `mvn -B package`) inclut les jobs des 3 etudiants.
 
@@ -79,7 +79,7 @@ docker exec tp-namenode hadoop jar /tmp/tp-bigdata.jar bigdata.ghg.GhgTempCorrel
     /ghg/clean/owid_clean /ghg/clean/fao_clean /ghg/correlation
 ```
 
-Leviers configurables pour les benchmarks de l'Etudiant 1 :
+Leviers configurables pour les benchmarks d'Orlane DRAGIN :
 - Nombre de reducers : `-D mapred.reduce.tasks=1|2|4`
 - Combiner : `-D ghg.clean.combiner=true|false` (nettoyage), `-D ghg.combiner.enabled=true|false` (jobs d'analyse)
 

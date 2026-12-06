@@ -33,7 +33,9 @@ colonnes = {
     "yarn_mb_seconds": "yarn_mb_seconds",
 }
 
-camps = [FIGURES / "resultats_bench_v200_v1g.csv", FIGURES / "resultats_bench_v4g.csv"]
+camps = [FIGURES / "resultats_bench_v200_v1g.csv",
+         FIGURES / "resultats_bench_v4g.csv",
+         FIGURES / "resultats_bench_v4g_r2r4.csv"]
 cadres = []
 for fichier in camps:
     if fichier.exists():
